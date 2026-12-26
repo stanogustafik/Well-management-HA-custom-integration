@@ -1,0 +1,301 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Well Management",
+        "description": "Set up the integration. Afterwards add a reservoir first, then a well."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Already set up. Add wells and reservoirs to the existing entry."
+    }
+  },
+  "config_subentries": {
+    "reservoir": {
+      "entry_type": "Reservoir",
+      "initiate_flow": {
+        "user": "Add reservoir",
+        "reconfigure": "Change reservoir"
+      },
+      "step": {
+        "user": {
+          "title": "Reservoir",
+          "data": {
+            "name": "Name",
+            "volume": "Nominal volume",
+            "fill_percent": "Usable part of the volume",
+            "full_float": "Full float",
+            "full_state": "State that means full",
+            "empty_float": "Empty float",
+            "empty_state": "State that means empty",
+            "reservoir_level": "Continuous level sensor",
+            "full_at": "Full from",
+            "empty_at": "Empty up to",
+            "outlet_flow": "Flow out of the reservoir",
+            "outlet_total": "Total water out of the reservoir",
+            "outlet_pump": "Outlet pump switch",
+            "outlet_power": "Outlet pump power"
+          },
+          "data_description": {
+            "fill_percent": "The part between the empty and the full float.",
+            "full_state": "Binary sensors shown as \"Problem\" are on, those shown as \"OK\" are off.",
+            "empty_state": "Binary sensors shown as \"Problem\" are on, those shown as \"OK\" are off.",
+            "reservoir_level": "Replaces the floats. In percent or a volume unit.",
+            "full_at": "Only for the continuous sensor.",
+            "empty_at": "Only for the continuous sensor."
+          }
+        }
+      },
+      "error": {
+        "no_full_detection": "Choose a full float or a continuous level sensor.",
+        "empty_above_full": "Must be lower than the full limit."
+      },
+      "abort": {
+        "reconfigure_successful": "Changes saved."
+      }
+    },
+    "well": {
+      "entry_type": "Well",
+      "initiate_flow": {
+        "user": "Add well",
+        "reconfigure": "Change well"
+      },
+      "step": {
+        "user": {
+          "title": "Pump and sensors",
+          "data": {
+            "name": "Name",
+            "reservoir": "Fills reservoir",
+            "pump": "Pump switch",
+            "strategy": "Strategy",
+            "level": "Water level sensor",
+            "level_type": "The level sensor measures",
+            "well_depth": "Well depth",
+            "flow": "Flow from the well",
+            "total": "Total water from the well",
+            "power": "Pump power",
+            "economy_entity": "Condition for economy mode"
+          },
+          "data_description": {
+            "level_type": "Choose the height of the water column, or the distance from the top of the well down to the water.",
+            "well_depth": "Needed only when the sensor measures from the top.",
+            "total": "Preferred over the flow for counting litres, because it also covers restarts.",
+            "economy_entity": "In economy mode the pump starts only while this is on, for example a schedule or a solar surplus."
+          },
+          "sections": {
+            "protection": {
+              "description": "The defaults suit most wells. This does not replace dry-run protection in the hardware.",
+              "data": {
+                "start_delay": "Level must stay above start for",
+                "min_off": "Minimum off time",
+                "max_starts_per_hour": "Maximum starts per hour",
+                "max_run": "Maximum run time",
+                "no_flow_delay": "Stop without flow after",
+                "level_stale": "Stop without a level report after",
+                "retries": "Retries before locking the pump",
+                "retry_wait": "Wait before a retry",
+                "full_stop_timeout": "Wait for the inlet valve to close for at most",
+                "sensor_grace": "Tolerate a lost sensor for",
+                "min_flow": "Flow counts as pumping from",
+                "min_power": "Power counts as pumping from"
+              },
+              "data_description": {
+                "max_starts_per_hour": "0 means no limit.",
+                "max_run": "0 means no limit.",
+                "level_stale": "Checked only while pumping. 0 turns it off.",
+                "full_stop_timeout": "The pump is switched off as soon as the flow stops.",
+                "min_power": "Used when there is no flow sensor."
+              },
+              "name": "Protection"
+            }
+          }
+        },
+        "levels": {
+          "title": "When to pump",
+          "description": "You can change these values later, also from the dashboard.",
+          "data": {
+            "start_level": "Start level",
+            "start_offset": "Start below 24 h maximum by",
+            "stop_level": "Stop level",
+            "min_spread": "Minimum gap between stop and start",
+            "timed_run": "Run time",
+            "timed_rest": "Rest time",
+            "rest_start": "Rest period start",
+            "rest_end": "Rest period end"
+          },
+          "data_description": {
+            "stop_level": "Height of the water column at which the pump stops. Keep the pump safely under water.",
+            "min_spread": "The start level is never closer to the stop level than this. In maximum mode this is the start level.",
+            "rest_start": "The pump stays off so the well can recover. Equal times mean no rest period."
+          }
+        }
+      },
+      "error": {
+        "level_required": "This strategy needs a level sensor.",
+        "depth_required": "Enter the well depth.",
+        "stop_level_zero": "The stop level must be above zero, or the pump could run dry.",
+        "start_too_low": "Must be at least the stop level plus the minimum gap."
+      },
+      "abort": {
+        "reconfigure_successful": "Changes saved.",
+        "no_reservoir": "Add a reservoir first."
+      }
+    }
+  },
+  "selector": {
+    "float_state": {
+      "options": {
+        "on": "On (Problem)",
+        "off": "Off (OK)"
+      }
+    },
+    "strategy": {
+      "options": {
+        "adaptive": "Adaptive, for weak or seasonal wells",
+        "fixed": "Fixed levels, for strong wells",
+        "timed": "Timed, without a level sensor"
+      }
+    },
+    "level_type": {
+      "options": {
+        "column": "Water column height",
+        "from_top": "Distance from the top"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "status": {
+        "name": "Status",
+        "state": {
+          "disabled": "Control is off",
+          "switch_unavailable": "Pump switch unavailable",
+          "fault": "Locked after a fault",
+          "sensor_unavailable": "Sensor unavailable",
+          "float_conflict": "Floats contradict each other",
+          "level_low": "Level too low",
+          "rest_period": "Rest period",
+          "reservoir_full": "Reservoir full",
+          "no_reservoir": "No reservoir",
+          "pumping": "Pumping",
+          "max_run": "Maximum run time reached",
+          "timed_rest": "Resting",
+          "retry_wait": "Waiting to retry",
+          "min_off": "Pause between starts",
+          "start_limit": "Too many starts",
+          "economy_wait": "Saving",
+          "well_too_low": "Well has not recovered",
+          "well_recovering": "Waiting for the level",
+          "confirming_level": "Checking the level",
+          "starting": "Starting"
+        }
+      },
+      "max_level": {
+        "name": "Highest level 24 h"
+      },
+      "effective_start": {
+        "name": "Effective start level"
+      },
+      "water_today": {
+        "name": "Water today"
+      },
+      "reservoir_state": {
+        "name": "State",
+        "state": {
+          "full": "Full",
+          "partial": "Partly full",
+          "empty": "Empty",
+          "conflict": "Floats contradict each other",
+          "unknown": "Unknown"
+        }
+      },
+      "stored": {
+        "name": "Stored water"
+      },
+      "inflow": {
+        "name": "Inflow"
+      },
+      "outflow": {
+        "name": "Outflow"
+      }
+    },
+    "binary_sensor": {
+      "pumping": {
+        "name": "Pumping"
+      },
+      "problem": {
+        "name": "Problem"
+      },
+      "filling": {
+        "name": "Filling"
+      }
+    },
+    "select": {
+      "control": {
+        "name": "Control",
+        "state": {
+          "off": "Off",
+          "monitor": "Monitor only",
+          "active": "Active"
+        }
+      },
+      "mode": {
+        "name": "Pumping mode",
+        "state": {
+          "economy": "Economy",
+          "normal": "Normal",
+          "maximum": "Maximum"
+        }
+      }
+    },
+    "number": {
+      "start_level": {
+        "name": "Start level"
+      },
+      "start_offset": {
+        "name": "Start below 24 h maximum by"
+      },
+      "stop_level": {
+        "name": "Stop level"
+      },
+      "min_spread": {
+        "name": "Minimum gap between stop and start"
+      },
+      "economy_reserve": {
+        "name": "Economy reserve"
+      }
+    },
+    "time": {
+      "rest_start": {
+        "name": "Rest period start"
+      },
+      "rest_end": {
+        "name": "Rest period end"
+      }
+    },
+    "button": {
+      "reset_fault": {
+        "name": "Reset fault"
+      }
+    }
+  },
+  "exceptions": {
+    "stop_level_zero": {
+      "message": "The stop level must be above zero, or the pump could run dry."
+    }
+  },
+  "issues": {
+    "fault_no_flow": {
+      "title": "{well}: no water flows",
+      "description": "The pump was started several times, but no water flowed. It stays off. Check the well, the pump and the flow meter, then press \"Reset fault\"."
+    },
+    "fault_level_stale": {
+      "title": "{well}: the level sensor stopped reporting",
+      "description": "The level sensor repeatedly sent nothing while pumping. The pump stays off. Check the sensor, then press \"Reset fault\"."
+    },
+    "fault_stop_failed": {
+      "title": "{well}: the pump does not stop",
+      "description": "The pump was told to stop, but water still flows or its switch is still on. Disconnect the pump by hand and check the switch, then press \"Reset fault\"."
+    }
+  }
+}

@@ -1,0 +1,33 @@
+"""Buttons of wells."""
+
+from __future__ import annotations
+
+from homeassistant.components.button import ButtonEntity
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+
+from .entity import WellEntity
+from .runtime import WellManagementConfigEntry
+
+PARALLEL_UPDATES = 0
+
+
+async def async_setup_entry(
+    hass: HomeAssistant,
+    entry: WellManagementConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
+) -> None:
+    """Create the buttons."""
+    system = entry.runtime_data
+    for key, well in system.wells.items():
+        async_add_entities(
+            [ResetFault(system, well, "reset_fault")], config_subentry_id=key
+        )
+
+
+class ResetFault(WellEntity, ButtonEntity):
+    """Lets the pump run again after a fault."""
+
+    async def async_press(self) -> None:
+        """Clear the fault."""
+        self.system.async_reset(self.well)
