@@ -231,6 +231,7 @@ class Well:
         self.decision: Decision | None = None
         self.level: float | None = None
         self.flow: float | None = None
+        self.power: float | None = None
         self.litres: float | None = None
         self.pumping: bool | None = None
         self.logic = WellLogic(
@@ -314,7 +315,7 @@ class Well:
             VolumeFlowRateConverter,
             UnitOfVolumeFlowRate.LITERS_PER_MINUTE,
         )
-        power, _ = _read(
+        self.power, _ = _read(
             hass, config.get(c.CONF_POWER), PowerConverter, UnitOfPower.WATT
         )
         total_id = config.get(c.CONF_TOTAL)
@@ -335,7 +336,7 @@ class Well:
                 dt_util.as_local(level_state.last_reported) if level_state else None
             ),
             flow=self.flow,
-            power=power,
+            power=self.power,
             economy_allowed=(_read_switch(hass, gate) is True) if gate else None,
         )
         self.pumping = self.logic.is_pumping(seen)

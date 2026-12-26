@@ -162,7 +162,7 @@ class StatusSensor(WellEntity, SensorEntity):
     _attr_options = [*Status]
     _unrecorded_attributes = frozenset(
         {"well_id", "reservoir_id", "pump", "level", "flow", "power", "level_type"}
-        | {"well_depth"}
+        | {"well_depth", "water_level", "flow_rate", "power_draw"}
     )
 
     def __init__(self, system: System, well: Well) -> None:
@@ -192,6 +192,9 @@ class StatusSensor(WellEntity, SensorEntity):
             "well_depth": well.config.get(c.CONF_WELL_DEPTH),
             "flow": well.config.get(c.CONF_FLOW),
             "power": well.config.get(c.CONF_POWER),
+            "water_level": well.level,
+            "flow_rate": well.flow,
+            "power_draw": well.power,
         }
 
 

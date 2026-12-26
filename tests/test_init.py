@@ -114,6 +114,9 @@ async def test_monitor_only_is_the_default(hass, entry, freezer):
     assert value(hass, "sensor", "res_stored") == "1700.0"
     assert float(value(hass, "sensor", "well_max_level")) == pytest.approx(7.1)
     assert float(value(hass, "sensor", "well_effective_start")) == pytest.approx(6.6)
+    status = hass.states.get(entity(hass, "sensor", "well_status"))
+    assert status.attributes["water_level"] == pytest.approx(7.1)
+    assert status.attributes["reservoir_id"] == "res"
     hass.states.async_set("binary_sensor.top", "on")
     await advance(hass, freezer, 120)
     assert value(hass, "sensor", "well_status") == "starting"
