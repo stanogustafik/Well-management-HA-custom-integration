@@ -140,6 +140,35 @@ class Run:
         return {zone for zone, seconds in self._left.items() if passed < seconds}
 
 
+def put_first(steps: list[dict[str, int]], waiting: list[str]) -> list[dict[str, int]]:
+    """Begin with the steps of zones that are waiting for water, in their order."""
+
+    def place(step: dict[str, int]) -> int:
+        places = [waiting.index(zone) for zone in step if zone in waiting]
+        return min(places, default=len(waiting))
+
+    return sorted(steps, key=place)
+
+
+def still_waiting(
+    waiting: list[str], run: Run, now: datetime, reason: str
+) -> list[str]:
+    """Return the zones that wait for water after a run has ended.
+
+    A zone that got a part of its water goes to the end. Otherwise one that needs more
+    than there ever is would keep the others dry.
+    """
+    is_done = reason == "done"
+    later = [] if is_done else [z for step in run.steps[run.step + 1 :] for z in step]
+    partly = [] if is_done else sorted(run.wanted(now))
+    missed = [*later, *(zone for zone in partly if zone not in later)]
+    served = {zone for step in run.steps for zone in step} - {*missed}
+    if reason != "water":
+        return [zone for zone in waiting if zone not in served]
+    left = [zone for zone in waiting if zone not in served and zone not in missed]
+    return left + missed
+
+
 def rain_within(
     forecast: Iterable[Mapping[str, Any]], now: datetime, hours: float, length: float
 ) -> float | None:

@@ -188,6 +188,24 @@ async def test_empty_reservoir_prevents_a_start(hass, system, freezer):
     assert info(hass)["history"][-1]["result"] == "water"
 
 
+async def test_zone_without_water_is_first_next_time(hass, system, freezer):
+    program = await plan(hass, zones=((A, 1, 1), (B, 10, 2), (C, 10, 3)))
+    await advance(hass, freezer, 150)
+    assert watered(hass) == ["b"]
+    await put(hass, "binary_sensor.top", "on")
+    await put(hass, "binary_sensor.bottom", "on")
+    await advance(hass, freezer, 20)
+    assert info(hass)["waiting"] == [C, B]
+    assert await hass.config_entries.async_reload("sys")
+    await hass.async_block_till_done()
+    await put(hass, "binary_sensor.bottom", "off")
+    await act(hass, "run_program", program=program)
+    assert watered(hass) == ["c"]
+    await advance(hass, freezer, 22 * 60)
+    assert info(hass)["history"][-1]["result"] == "done"
+    assert info(hass)["waiting"] == []
+
+
 async def test_flow_is_learned_from_a_zone_alone(hass, system, freezer):
     await plan(hass)
     await advance(hass, freezer, 40)

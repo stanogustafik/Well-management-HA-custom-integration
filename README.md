@@ -133,6 +133,7 @@ A program has a start time, days, and minutes for each zone. Zones run one after
 Each condition can be turned off. The last two belong together.
 
 - A program starts even if the stored water may not last for all of it. The litres are only an estimate, and the well refills the reservoir meanwhile. The card warns you.
+- If the water runs out, the zones that got none are the first ones next time, so no zone stays dry for long.
 - A sensor or forecast that is unavailable prevents nothing.
 - The forecast service has to tell the amount of rain, not only its probability.
 - A program that you start by hand ignores the weather. It stops at the next rain.

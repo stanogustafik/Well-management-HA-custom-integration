@@ -133,6 +133,7 @@ Program má čas začiatku, dni a minúty pre každú zónu. Zóny idú po sebe.
 Každá podmienka sa dá vypnúť. Posledné dve patria k sebe.
 
 - Program sa spustí, aj keď zásoba vody možno nevystačí naň celý. Litre sú len odhad a vrt medzitým nádrž dopĺňa. Karta na to upozorní.
+- Ak sa voda minie, zóny, ktoré ju nedostali, idú nabudúce ako prvé, takže žiadna neostane dlho suchá.
 - Nedostupný snímač alebo predpoveď ničomu nebráni.
 - Služba s predpoveďou musí uvádzať množstvo zrážok, nielen pravdepodobnosť.
 - Program spustený ručne neberie ohľad na počasie. Zastaví ho až ďalší dážď.

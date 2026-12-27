@@ -24,7 +24,16 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_conversion import DistanceConverter
 
 from . import const as c
-from .schedule import Program, Run, find_due, find_next, rain_within, skip_key
+from .schedule import (
+    Program,
+    Run,
+    find_due,
+    find_next,
+    put_first,
+    rain_within,
+    skip_key,
+    still_waiting,
+)
 
 if TYPE_CHECKING:
     from .runtime import System
@@ -100,6 +109,8 @@ class Irrigation:
         self.valves = {
             key: Valve(**item) for key, item in saved.get("valves", {}).items()
         }
+        # Zones that got no water because it ran out. They are the first ones next time.
+        self.waiting: list[str] = list(saved.get("waiting", []))
         self.checked = saved.get("checked")
         self.runs: list[Run] = []
         self._forecast: list[dict[str, Any]] = []
@@ -121,6 +132,7 @@ class Irrigation:
             "learned": self.learned,
             "flows": self.flows,
             "valves": {key: asdict(item) for key, item in self.valves.items()},
+            "waiting": self.waiting,
             "checked": self.checked,
             "runs": [item.as_dict() for item in self.runs],
         }
@@ -266,7 +278,7 @@ class Irrigation:
             Run(
                 program=program.id,
                 name=program.name,
-                steps=program.steps(self.system.consumers),
+                steps=put_first(program.steps(self.system.consumers), self.waiting),
                 started=now.isoformat(),
                 step_started=now.isoformat(),
                 manual=manual,
@@ -289,6 +301,7 @@ class Irrigation:
     def _finish(self, run: Run, now: datetime, reason: str) -> None:
         _LOGGER.info("Finishing %s: %s", run.name, reason)
         self.runs.remove(run)
+        self.waiting = still_waiting(self.waiting, run, now, reason)
         self._record(run, now, reason)
 
     def _record(self, run: Run, now: datetime, reason: str) -> None:
@@ -423,6 +436,7 @@ class Irrigation:
             "programs": [item.as_dict() for item in self.programs],
             "skipped": list(self.skipped),
             "zones": zones,
+            "waiting": [z for z in self.waiting if z in self.system.consumers],
             "runs": runs,
             "history": [
                 item

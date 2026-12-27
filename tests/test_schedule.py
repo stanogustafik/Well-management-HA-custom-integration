@@ -10,8 +10,10 @@ from custom_components.well_management.schedule import (
     Run,
     find_due,
     find_next,
+    put_first,
     rain_within,
     skip_key,
+    still_waiting,
 )
 
 ZONE = ZoneInfo("Europe/Bratislava")
@@ -115,3 +117,36 @@ def entry(hours, amount):
 )
 def test_rain_is_added_up(forecast, length, expected):
     assert rain_within(forecast, NOW, 6, length) == expected
+
+
+def test_every_zone_gets_its_turn_when_water_is_short():
+    """There is water for 25 minutes a day. No zone may stay dry."""
+    steps = [{"a": 600}, {"b": 600}, {"c": 1800}, {"d": 600}]
+    waiting, got = [], dict.fromkeys("abcd", 0)
+    for _ in range(12):
+        run = Run("p", "x", put_first(steps, waiting), NOW.isoformat(), NOW.isoformat())
+        end = NOW + timedelta(minutes=25)
+        assert not run.advance(end)
+        waiting = still_waiting(waiting, run, end, "water")
+        for step in run.steps[: run.step]:
+            for zone in step:
+                got[zone] += 1
+        for zone in run.wanted(end):
+            got[zone] += 0.5
+    assert min(got.values()) >= 4
+
+
+def test_only_missing_water_changes_the_order():
+    run = make_run()
+    now = NOW + timedelta(minutes=6)
+    # "b" is finished, "a" got a part, and "c" nothing.
+    assert still_waiting([], run, now, "water") == ["c", "a"]
+    assert still_waiting(["b", "x"], run, now, "water") == ["x", "c", "a"]
+    assert still_waiting([], run, now, "rain") == []
+    assert still_waiting(["b", "c"], run, now, "manual") == ["c"]
+    assert still_waiting(["a", "c", "x"], run, now, "done") == ["x"]
+    assert put_first([{"a": 1}, {"b": 1, "c": 1}, {"d": 1}], ["d", "c"]) == [
+        {"d": 1},
+        {"b": 1, "c": 1},
+        {"a": 1},
+    ]
