@@ -1,32 +1,104 @@
 {
   "entity": {
     "sensor": {
-      "status": { "default": "mdi:water-pump" },
-      "max_level": { "default": "mdi:arrow-collapse-up" },
-      "effective_start": { "default": "mdi:water-plus" },
+      "status": {
+        "default": "mdi:water-pump"
+      },
+      "max_level": {
+        "default": "mdi:arrow-collapse-up"
+      },
+      "effective_start": {
+        "default": "mdi:water-plus"
+      },
       "reservoir_state": {
         "default": "mdi:storage-tank",
-        "state": { "empty": "mdi:storage-tank-outline", "conflict": "mdi:alert" }
+        "state": {
+          "empty": "mdi:storage-tank-outline",
+          "conflict": "mdi:alert"
+        }
       },
-      "stored": { "default": "mdi:storage-tank" },
-      "inflow": { "default": "mdi:water-plus" },
-      "outflow": { "default": "mdi:water-minus" }
+      "stored": {
+        "default": "mdi:storage-tank"
+      },
+      "inflow": {
+        "default": "mdi:water-plus"
+      },
+      "outflow": {
+        "default": "mdi:water-minus"
+      },
+      "outlet_status": {
+        "default": "mdi:sprinkler-variant"
+      },
+      "outlet_water_today": {
+        "default": "mdi:water"
+      },
+      "water_today": {
+        "default": "mdi:water"
+      }
     },
     "select": {
-      "control": { "default": "mdi:robot" },
-      "mode": { "default": "mdi:speedometer" }
+      "control": {
+        "default": "mdi:robot"
+      },
+      "mode": {
+        "default": "mdi:speedometer"
+      },
+      "outlet_control": {
+        "default": "mdi:robot"
+      }
     },
     "number": {
-      "start_level": { "default": "mdi:arrow-up" },
-      "start_offset": { "default": "mdi:arrow-collapse-up" },
-      "stop_level": { "default": "mdi:arrow-collapse-down" },
-      "min_spread": { "default": "mdi:arrow-expand-vertical" },
-      "economy_reserve": { "default": "mdi:water-check" }
+      "start_level": {
+        "default": "mdi:arrow-up"
+      },
+      "start_offset": {
+        "default": "mdi:arrow-collapse-up"
+      },
+      "stop_level": {
+        "default": "mdi:arrow-collapse-down"
+      },
+      "min_spread": {
+        "default": "mdi:arrow-expand-vertical"
+      },
+      "economy_reserve": {
+        "default": "mdi:water-check"
+      }
     },
     "time": {
-      "rest_start": { "default": "mdi:sleep" },
-      "rest_end": { "default": "mdi:sleep-off" }
+      "rest_start": {
+        "default": "mdi:sleep"
+      },
+      "rest_end": {
+        "default": "mdi:sleep-off"
+      }
     },
-    "button": { "reset_fault": { "default": "mdi:restart-alert" } }
+    "button": {
+      "reset_fault": {
+        "default": "mdi:restart-alert"
+      },
+      "outlet_reset_fault": {
+        "default": "mdi:restart-alert"
+      }
+    },
+    "switch": {
+      "ignore_level": {
+        "default": "mdi:eye",
+        "state": {
+          "on": "mdi:eye-off"
+        }
+      },
+      "ignore_low": {
+        "default": "mdi:eye",
+        "state": {
+          "on": "mdi:eye-off"
+        }
+      },
+      "ignore_high": {
+        "default": "mdi:eye",
+        "state": {
+          "on": "mdi:eye-off"
+        }
+      }
+    }
   }
 }

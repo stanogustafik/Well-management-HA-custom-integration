@@ -7,15 +7,17 @@ import json
 import pytest
 
 from custom_components.well_management.logic import (
+    Basis,
     Control,
     Fault,
     Inputs,
     Mode,
+    PumpLogic,
+    Purpose,
     Settings,
     State,
     Status,
     Strategy,
-    WellLogic,
     in_window,
 )
 from custom_components.well_management.logic import ReservoirState as R
@@ -27,7 +29,7 @@ class Sim:
     """Drives the logic with a switch that obeys, unless told otherwise."""
 
     def __init__(self, now=NOON, **settings) -> None:
-        self.logic = WellLogic(
+        self.logic = PumpLogic(
             Settings(**{"control": Control.ACTIVE, "stop_level": 4.5, **settings})
         )
         self.obeys = True
@@ -162,15 +164,19 @@ def test_window(now, start, end, expected):
     assert in_window(now, start, end) is expected
 
 
-def test_full_reservoir_waits_for_the_valve():
-    sim = Sim().start()
+def test_full_reservoir_waits_for_a_pump_that_stops_itself():
+    sim = Sim(self_stopping=True).start()
     decision = sim.run(60, reservoir=R.FULL)
     assert (decision.status, decision.want) == (Status.RESERVOIR_FULL, None)
     assert sim.run(flow=0.0).command is False
 
 
+def test_full_reservoir_stops_other_pumps_at_once():
+    assert Sim().start().run(reservoir=R.FULL).command is False
+
+
 def test_full_reservoir_stops_after_timeout():
-    sim = Sim().start()
+    sim = Sim(self_stopping=True).start()
     sim.run(890, reservoir=R.FULL)
     assert sim.seen.switch_on
     sim.run(20)
@@ -251,7 +257,7 @@ def test_lost_sensor_stops_after_grace(missing):
 
 def test_contradicting_floats_stop_the_pump():
     sim = Sim().start()
-    assert sim.run(reservoir=R.CONFLICT).status is Status.FLOAT_CONFLICT
+    assert sim.run(reservoir=R.CONFLICT).status is Status.SENSOR_CONFLICT
     assert not sim.seen.switch_on
 
 
@@ -331,8 +337,118 @@ def test_economy_mode():
     assert sim.run(60, stored=1200.0).status is Status.PUMPING
 
 
-def test_well_without_reservoir_never_starts():
-    assert Sim().run(300, reservoir=None).status is Status.NO_RESERVOIR
+def test_low_float_beats_the_number():
+    sim = Sim().start()
+    decision = sim.run(low=True, level=7.0)
+    assert (decision.status, decision.command) == (Status.LEVEL_LOW, False)
+
+
+def test_floats_take_over_when_the_number_is_lost():
+    sim = Sim().start()
+    decision = sim.run(600, level=None, low=False, high=False)
+    assert decision.status is Status.PUMPING
+    assert decision.basis is Basis.FLOATS
+    sim.run(low=True)
+    assert sim.commands == [True, False]
+    assert sim.run(3600, low=False).status is Status.WELL_RECOVERING
+    sim.run(70, high=True)
+    assert sim.commands == [True, False, True]
+
+
+def test_frozen_number_is_replaced_by_floats():
+    sim = Sim()
+    sim.run(low=False, high=True)
+    sim.start()
+    sim.frozen_since = sim.seen.now
+    decision = sim.run(1900)
+    assert decision.basis is Basis.FLOATS
+    assert sim.commands == [True]
+
+
+def test_low_float_alone_waits_before_the_next_start():
+    sim = Sim(strategy=Strategy.FLOATS, float_rest=3600)
+    sim.run(70, level=None, low=False)
+    assert sim.commands == [True]
+    sim.run(low=True)
+    sim.run(3500, low=False)
+    assert sim.commands == [True, False]
+    sim.run(200)
+    assert sim.commands == [True, False, True]
+
+
+def test_protected_pump_is_not_locked_without_flow():
+    sim = Sim(dry_protected=True, retries=0).start()
+    decision = sim.run(600, flow=0.0)
+    assert decision.status is Status.NO_FLOW
+    assert sim.logic.state.fault is None
+    assert sim.seen.switch_on
+
+
+class Guarded(Sim):
+    """A pump that somebody else uses."""
+
+    def __init__(self, **settings) -> None:
+        super().__init__(
+            **{
+                "purpose": Purpose.GUARD,
+                "strategy": Strategy.FIXED,
+                "start_level": 6.0,
+                "max_run": 0,
+                **settings,
+            }
+        )
+
+
+def test_guard_never_starts_a_pump_on_its_own():
+    sim = Guarded()
+    assert sim.run(7200).status is Status.READY
+    assert sim.commands == []
+
+
+@pytest.mark.parametrize("self_stopping", [True, False])
+def test_guard_restores_only_pumps_that_stop_themselves(self_stopping):
+    """Otherwise a pump that nobody needs any more could run without end."""
+    sim = Guarded(self_stopping=self_stopping)
+    sim.run(300, switch_on=True, flow=5.0)
+    assert sim.commands == []
+    sim.run(level=4.0)
+    assert sim.commands == [False]
+    assert sim.run(3600, level=5.5).status is Status.WELL_RECOVERING
+    decision = sim.run(70, level=6.1)
+    assert sim.commands == ([False, True] if self_stopping else [False])
+    if not self_stopping:
+        assert decision.status is Status.READY
+
+
+def test_guard_does_not_undo_a_stop_by_the_user():
+    sim = Guarded(self_stopping=True)
+    sim.run(300, switch_on=True, flow=5.0)
+    sim.run(7200, switch_on=False, flow=0.0)
+    assert sim.commands == []
+
+
+def test_guard_stops_again_when_switched_on_without_water():
+    sim = Guarded()
+    sim.run(level=4.0)
+    sim.run(10, switch_on=True, flow=5.0)
+    assert sim.commands == [False]
+
+
+def test_idle_pressure_pump_is_fine_but_a_dry_one_is_not():
+    sim = Guarded(self_stopping=True)
+    decision = sim.run(7200, switch_on=True, flow=0.0, power=3.0)
+    assert decision.status is Status.READY
+    assert sim.run(130, power=800.0).status is Status.RETRY_WAIT
+    assert sim.commands == [False]
+
+
+def test_pump_without_switch_is_only_watched():
+    sim = Guarded(has_switch=False, control=Control.ACTIVE)
+    assert sim.run(600, switch_on=None, flow=5.0).status is Status.PUMPING
+    decision = sim.run(600, flow=0.0)
+    assert (decision.status, decision.want) == (Status.READY, None)
+    assert sim.run(level=1.0).status is Status.LEVEL_LOW
+    assert sim.commands == []
 
 
 def test_state_survives_storage():

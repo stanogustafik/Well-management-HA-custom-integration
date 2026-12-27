@@ -1,4 +1,4 @@
-"""Numbers of wells."""
+"""Numbers of well pumps."""
 
 from __future__ import annotations
 
@@ -9,16 +9,15 @@ from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .const import DOMAIN, LEVELS, Tunable
-from .entity import WellEntity
+from .entity import PumpEntity, subentry_of
 from .logic import Strategy
-from .runtime import System, Well, WellManagementConfigEntry
+from .runtime import Pump, System, WellManagementConfigEntry
 
 PARALLEL_UPDATES = 0
 
 KEYS = {
     Strategy.FIXED: ("start_level", "stop_level", "min_spread"),
     Strategy.ADAPTIVE: ("start_offset", "stop_level", "min_spread"),
-    Strategy.TIMED: (),
 }
 
 
@@ -29,33 +28,26 @@ async def async_setup_entry(
 ) -> None:
     """Create the numbers."""
     system = entry.runtime_data
-    for key, well in system.wells.items():
+    for well in system.wells:
+        pump = well.pump
         numbers = [
-            SettingNumber(system, well, name, LEVELS[name])
-            for name in KEYS[well.settings.strategy]
+            SettingNumber(system, pump, name, LEVELS[name])
+            for name in KEYS.get(pump.settings.strategy, ())
         ]
-        if well.reservoir:
-            volume = well.reservoir.usable
-            numbers.append(
-                SettingNumber(
-                    system,
-                    well,
-                    "economy_reserve",
-                    Tunable(0, 0, volume, 10, UnitOfVolume.LITERS),
-                )
-            )
-        async_add_entities(numbers, config_subentry_id=key)
+        if pump.logic.filling:
+            limit = Tunable(0, 0, system.reservoir.usable, 10, UnitOfVolume.LITERS)
+            numbers.append(SettingNumber(system, pump, "economy_reserve", limit))
+        async_add_entities(numbers, config_subentry_id=subentry_of(system, well))
 
 
-class SettingNumber(WellEntity, NumberEntity):
+class SettingNumber(PumpEntity, NumberEntity):
     """Changes one setting."""
 
     _attr_mode = NumberMode.BOX
 
-    def __init__(self, system: System, well: Well, key: str, item: Tunable) -> None:
+    def __init__(self, system: System, pump: Pump, key: str, item: Tunable) -> None:
         """Set up the number."""
-        super().__init__(system, well, key)
-        self._key = key
+        super().__init__(system, pump, key)
         self._attr_native_min_value = item.low
         self._attr_native_max_value = item.high
         self._attr_native_step = item.step
@@ -64,12 +56,12 @@ class SettingNumber(WellEntity, NumberEntity):
     @property
     def native_value(self) -> float:
         """Return the setting."""
-        return getattr(self.well.settings, self._key)
+        return getattr(self.pump.settings, self.setting)
 
     async def async_set_native_value(self, value: float) -> None:
         """Change the setting."""
-        if self._key == "stop_level" and value <= 0:
+        if self.setting == "stop_level" and value <= 0:
             raise ServiceValidationError(
                 translation_domain=DOMAIN, translation_key="stop_level_zero"
             )
-        self.system.async_set(self.well, self._key, value)
+        self.system.async_set(self.pump, self.setting, value)

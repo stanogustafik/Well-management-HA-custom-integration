@@ -2,9 +2,9 @@
 
 [English version](README.md)
 
-Integrácia, ktorá rozhoduje, kedy môže bežať čerpadlo v studni, aby slabá studňa nebola preťažená ani nevyužitá. Plní nádrž, chráni čerpadlo a vždy povie, prečo je zapnuté alebo vypnuté.
+Integrácia, ktorá rozhoduje, kedy môže bežať čerpadlo v studni, aby slabá studňa nebola preťažená ani nevyužitá. Plní nádrž, chráni čerpadlá a vždy povie, prečo je čerpadlo zapnuté alebo vypnuté.
 
-Funguje s ľubovoľným počtom studní a nádrží. Patrí k nej karta na nástenku [garden-well-ha-lovelace-card](https://github.com/stanogustafik/garden-well-ha-lovelace-card).
+Patrí k nej karta na nástenku [garden-well-ha-lovelace-card](https://github.com/stanogustafik/garden-well-ha-lovelace-card).
 
 > [!WARNING]
 > Toto je skorá verzia. Nenahrádza hardvérovú ochranu proti chodu nasucho: ak Home Assistant zlyhá, integrácia čerpadlo nevypne.
@@ -16,15 +16,45 @@ Potrebuje Home Assistant 2025.7 alebo novší.
 1. V HACS otvorte ponuku, zvoľte **Vlastné repozitáre** a pridajte tento repozitár ako **Integráciu**.
 2. Nainštalujte **Well Management** a reštartujte Home Assistant.
 3. Otvorte **Nastavenia → Zariadenia a služby → Pridať integráciu** a vyberte **Well Management**.
-4. Na stránke integrácie pridajte najprv **nádrž** a potom **studňu**.
+4. Vyberte, odkiaľ beriete vodu. Dialóg sa potom opýta len na to, čo váš systém potrebuje.
+
+| Zdroj vody | Čo integrácia robí |
+| --- | --- |
+| Studňa, ktorá je sama zásobárňou | Chráni čerpadlo pred chodom nasucho |
+| Studňa s nádržou | Plní nádrž a vie chrániť aj čerpadlo za ňou |
+| Nádrž na dažďovú vodu | Chráni čerpadlo za nádržou |
+
+Môžete pridať viac systémov a k jednej nádrži viac studní. Neskoršie zmeny urobíte v ponuke záznamu (tri bodky), v položke na zmenu konfigurácie.
+
+Ak ste používali verziu 0.1, integráciu odstráňte a pridajte znova. Jej štruktúra sa zmenila.
 
 ## Prvé kroky
 
-Nová studňa začína v stave **Len sleduje**. Integrácia všetko vyhodnocuje a ukazuje, čo by urobila, ale čerpadla sa nedotkne.
+Nové čerpadlo začína v stave **Len sleduje**. Integrácia všetko vyhodnocuje a ukazuje, čo by urobila, ale čerpadla sa nedotkne.
 
 1. Niekoľko cyklov plnenia sledujte senzor **Stav** a porovnajte ho s tým, čo očakávate.
 2. Vypnite staré automatizácie čerpadla. Jeden spínač nesmú riadiť dvaja naraz.
 3. Nastavte **Riadenie** na **Riadi**.
+
+## Snímače hladiny
+
+Studňa aj nádrž môžu mať číselný snímač (výška, vzdialenosť od vrchu, percentá alebo litre), spodný a horný plavák, v ľubovoľnej kombinácii.
+
+- Platí prísnejší údaj: suchý spodný plavák vypne čerpadlo, nech je číslo akékoľvek.
+- Keď vypadne číslo, prevezmú to plaváky. Ak nestačia, čerpadlo sa vypne.
+- Ak si snímače odporujú, napríklad „plná“ a „suchá“ naraz, po dvoch minútach sa v opravách zobrazí, ktorý je podozrivý, a zapne sa senzor **Problém**. Zatiaľ platí bezpečnejší údaj.
+- Ak meriate prítok aj odber nádrže, zaseknutý plavák sa odhalí podľa pretečenej vody.
+- Kým snímač neopravíte, môžete zapnúť jeho prepínač **Ignorovať**. Nedovolí to, ak by čerpadlo už nič nechránilo.
+
+## Vlastnosti čerpadla
+
+Všetky sú nepovinné.
+
+- **Spínač:** bez neho sa čerpadlo len sleduje.
+- **Má vlastnú ochranu proti chodu nasucho:** chýbajúci prietok sa zobrazí, ale čerpadlo nezablokuje. Hladina vypnutia platí stále.
+- **Zastaví sa samo** (plavákový ventil, tlakový spínač, frekvenčný menič): stav „zapnuté bez prietoku“ je normálny.
+
+Čerpadlo, ktoré berie vodu priamo pre záhradu, integrácia nikdy sama nespustí. Znova ho zapne, len ak ho predtým sama vypla a čerpadlo sa vie samo zastaviť.
 
 ## Stratégie
 
@@ -32,13 +62,16 @@ Nová studňa začína v stave **Len sleduje**. Integrácia všetko vyhodnocuje 
 | --- | --- | --- | --- |
 | Prispôsobivá | Najvyššia hladina za 24 h mínus rozdiel | Hladina vypnutia | Slabé alebo sezónne studne |
 | Pevná | Hladina zapnutia | Hladina vypnutia | Silné studne |
-| Časová | Po čase oddychu | Po čase čerpania | Studne bez senzora hladiny |
+| Plaváky | Horný plavák alebo nastavený čas | Spodný plavák | Studne bez číselného snímača |
+| Časová | Po čase oddychu | Po čase čerpania | Studne bez akéhokoľvek snímača hladiny, ktoré plnia nádrž |
 
 Hladina zapnutia je vždy aspoň o *najmenší rozostup* nad hladinou vypnutia. Ak ju slabá studňa nedosiahne, čerpadlo zostane vypnuté so stavom „Studňa sa nezotavila“.
 
 Počas prvých 24 hodín pokrýva najvyššia hladina len čas od inštalácie.
 
 ## Režimy čerpania
+
+Pre studne, ktoré plnia nádrž:
 
 - **Šetrný:** zapne, až keď zásoba klesne pod nastavenú hodnotu, a len kým platí voliteľná podmienka (rozvrh, prebytok zo soláru).
 - **Bežný:** plní nádrž vždy, keď má studňa dosť vody.
@@ -50,17 +83,17 @@ Hladina vypnutia, oddych a ochrany platia v každom režime.
 
 Čerpadlo sa vypne, keď
 
-- hladina klesne pod hladinu vypnutia alebo začne oddych;
-- je nádrž plná (najprv počká, kým prestane tiecť voda, aby frekvenčný menič zastavil plynulo);
-- vypadne senzor hladiny alebo plavák plnej nádrže;
-- je zapnuté, ale voda netečie;
-- senzor hladiny počas čerpania dlho nič nepošle;
-- si plaváky odporujú alebo uplynie najdlhší chod.
+- hladina klesne pod hladinu vypnutia, spodný plavák je suchý alebo začne oddych;
+- je nádrž plná (čerpadlo, ktoré sa zastaví samo, na to najprv dostane čas);
+- neostane dosť snímačov na posúdenie vody;
+- je zapnuté, ale voda netečie, pokiaľ nemá vlastnú ochranu proti chodu nasucho;
+- snímač hladiny počas čerpania dlho nič nepošle a nie je spodný plavák;
+- si snímače nádrže odporujú alebo uplynie najdlhší chod.
 
-Po niekoľkých neúspešných pokusoch sa čerpadlo zablokuje, kým nestlačíte **Zrušiť poruchu**. Ak sa čerpadlo na povel nevypne, zobrazí sa upozornenie v opravách. V stave **Riadi** sa čerpadlo vypne aj pri riadnom vypnutí Home Assistantu a pri opätovnom načítaní integrácie.
+Po niekoľkých neúspešných pokusoch sa čerpadlo zablokuje, kým nestlačíte **Zrušiť poruchu**. Ak sa čerpadlo na povel nevypne, zobrazí sa upozornenie v opravách. V stave **Riadi** sa čerpadlo vypne aj pri riadnom vypnutí Home Assistantu a pri opätovnom načítaní integrácie. Výnimkou je čerpadlo pre záhradu s vlastnou ochranou proti chodu nasucho.
 
 Ak to zásuvka alebo relé podporuje, nastavte, aby po výpadku prúdu ostalo **vypnuté**.
 
 ## Zásoba vody
 
-Zásoba sa počíta z prítoku a odberu, preto treba merať oboje. Spresňujú ju plaváky plnej a prázdnej nádrže. Kým sa niektorý z nich neaktivuje, alebo po dlhšom výpadku merania, je hodnota neznáma. Plaváky môže nahradiť plynulý senzor hladiny.
+Zásoba sa počíta z prítoku a odberu, preto treba merať oboje. Spresňujú ju plaváky. Kým sa niektorý z nich neaktivuje, alebo po dlhšom výpadku merania, je hodnota neznáma. S číselným snímačom sa litre berú z hladiny. Ak priteká aj dažďová voda, litre vie určiť len číselný snímač.

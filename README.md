@@ -2,9 +2,9 @@
 
 [Slovenská verzia](README.sk.md)
 
-A custom integration that decides when a well pump may run, so that a weak well is neither overused nor left idle. It fills a reservoir, protects the pump and always says why the pump is on or off.
+A custom integration that decides when a well pump may run, so that a weak well is neither overused nor left idle. It fills a reservoir, protects the pumps and always says why a pump is on or off.
 
-It works with any combination of wells and reservoirs. The matching dashboard card is [garden-well-ha-lovelace-card](https://github.com/stanogustafik/garden-well-ha-lovelace-card).
+The matching dashboard card is [garden-well-ha-lovelace-card](https://github.com/stanogustafik/garden-well-ha-lovelace-card).
 
 > [!WARNING]
 > This is an early version. It does not replace hardware dry-run protection: if Home Assistant fails, nothing in this integration can stop the pump.
@@ -16,15 +16,45 @@ Requires Home Assistant 2025.7 or newer.
 1. In HACS, open the menu, choose **Custom repositories** and add this repository as an **Integration**.
 2. Install **Well Management** and restart Home Assistant.
 3. Go to **Settings → Devices & services → Add integration** and choose **Well Management**.
-4. On the integration's page add a **reservoir**, then a **well**.
+4. Choose where your water comes from. The dialog then asks only for what your system needs.
+
+| Water source | What the integration does |
+| --- | --- |
+| Well that is its own storage | Keeps the pump from running dry |
+| Well with a reservoir | Fills the reservoir, and can protect the pump behind it |
+| Rainwater reservoir | Protects the pump behind the reservoir |
+
+You can add several systems, and more wells to one reservoir. To change something later, choose **Reconfigure** in the menu of the entry.
+
+If you used version 0.1, remove the integration and add it again. Its structure has changed.
 
 ## First steps
 
-A new well starts in **Monitor only**. The integration evaluates everything and shows what it would do, but never touches the pump.
+A new pump starts in **Monitor only**. The integration evaluates everything and shows what it would do, but never touches the pump.
 
 1. Watch the **Status** sensor for several fill cycles and compare it with what you expect.
 2. Turn off your old pump automations. Two controllers must not use the same switch.
 3. Set **Control** to **Active**.
+
+## Level sensors
+
+A well and a reservoir can each have a numeric sensor (height, distance from the top, percent or litres), a low float and a high float, in any combination.
+
+- The stricter one wins: a dry low float stops the pump whatever the number says.
+- If the number is lost, the floats take over. If they are not enough, the pump stops.
+- If the sensors contradict each other, for example "full" and "dry" at once, a repair issue names the suspect after two minutes and the **Problem** sensor turns on. Meanwhile the safer reading applies.
+- With meters on both sides of the reservoir, a stuck float is found by the water that has passed.
+- Until you repair a sensor, you can turn on its **Ignore** switch. This is refused if nothing would protect the pump any more.
+
+## Pump properties
+
+All are optional.
+
+- **Switch:** without one, the pump is only watched.
+- **Has its own dry-run protection:** missing flow is shown but does not lock the pump. The stop level still applies.
+- **Stops by itself** (float valve, pressure switch, frequency converter): being on without flow is normal.
+
+The integration never starts a pump that takes water directly for the garden. It only switches it on again after switching it off itself, and only if the pump stops by itself.
 
 ## Strategies
 
@@ -32,13 +62,16 @@ A new well starts in **Monitor only**. The integration evaluates everything and 
 | --- | --- | --- | --- |
 | Adaptive | Highest level of the last 24 h minus an offset | Stop level | Weak or seasonal wells |
 | Fixed | Start level | Stop level | Strong wells |
-| Timed | After a rest time | After a run time | Wells without a level sensor |
+| Floats | High float, or a set time | Low float | Wells without a numeric sensor |
+| Timed | After a rest time | After a run time | Wells without any level sensor that fill a reservoir |
 
 The start level is always at least the *minimum gap* above the stop level. If a weak well does not reach it, the pump stays off and the status is "Well has not recovered".
 
 In the first 24 hours the highest level covers only the time since installation.
 
 ## Pumping modes
+
+For wells that fill a reservoir:
 
 - **Economy:** starts only when the stored water falls below the reserve, and only while an optional condition is on (a schedule, a solar surplus).
 - **Normal:** fills the reservoir whenever the well has enough water.
@@ -50,20 +83,20 @@ The stop level, the rest period and the protections apply in every mode.
 
 The pump stops when
 
-- the level falls below the stop level, or the rest period begins;
-- the reservoir is full (it waits for the flow to stop first, so a frequency converter can stop gently);
-- the level sensor or the full float is lost;
-- no water flows although the pump is on;
-- the level sensor sends nothing for a long time while pumping;
-- the floats contradict each other, or the maximum run time is reached.
+- the level falls below the stop level, the low float is dry, or the rest period begins;
+- the reservoir is full (a pump that stops by itself gets time to do so first);
+- not enough sensors are left to judge the water;
+- no water flows although the pump is on, unless it has its own dry-run protection;
+- the level sensor sends nothing for a long time while pumping, and there is no low float;
+- the sensors of the reservoir contradict each other, or the maximum run time is reached.
 
-After several failed runs the pump is locked until you press **Reset fault**. If the pump does not stop when told to, a repair issue appears. In active control the pump is also switched off when Home Assistant shuts down normally or the integration is reloaded.
+After several failed runs the pump is locked until you press **Reset fault**. If the pump does not stop when told to, a repair issue appears. In active control the pump is also switched off when Home Assistant shuts down normally or the integration is reloaded. The exception is a pump for the garden with its own dry-run protection.
 
 Set the plug or relay to stay **off** after a power failure, if it supports that.
 
 ## Stored water
 
-The stored volume is counted from the water flowing in and out, so it needs a meter on both sides. The full and empty floats correct it. Until one of them has been reached, or after a meter was unavailable for a long time, the value is unknown. A continuous level sensor can replace the floats.
+The stored volume is counted from the water flowing in and out, so it needs a meter on both sides. The floats correct it. Until one of them has been reached, or after a meter was unavailable for a long time, the value is unknown. With a numeric sensor the litres come from the level instead. If rain also flows in, only a numeric sensor can tell the litres.
 
 ## Development
 
@@ -73,4 +106,4 @@ pytest
 ruff check .
 ```
 
-The pump rules are in `logic.py`, which does not depend on Home Assistant. The background is described in the [design document](https://github.com/stanogustafik/garden-well-ha-lovelace-card/blob/main/docs/DESIGN.md).
+The pump rules are in `logic.py` and the sensor checks in `gauge.py`. Neither depends on Home Assistant. The background is described in the [design document](https://github.com/stanogustafik/garden-well-ha-lovelace-card/blob/main/docs/DESIGN.md).

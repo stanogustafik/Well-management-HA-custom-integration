@@ -2,18 +2,19 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
-from dataclasses import asdict
+from collections.abc import Callable, Iterator, Mapping
+from dataclasses import asdict, replace
 from datetime import datetime, time, timedelta
 import logging
 import math
 from typing import Any
 
-from homeassistant.config_entries import ConfigEntry, ConfigSubentry
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (
     ATTR_ENTITY_ID,
     ATTR_UNIT_OF_MEASUREMENT,
     EVENT_HOMEASSISTANT_STOP,
+    PERCENTAGE,
     STATE_OFF,
     STATE_ON,
     UnitOfLength,
@@ -40,15 +41,17 @@ from homeassistant.util.unit_conversion import (
 )
 
 from . import const as c
+from .gauge import Gauge, Reading, Side, Signal, judge
 from .logic import (
     Control,
     Decision,
     Inputs,
     Mode,
+    PumpLogic,
+    Purpose,
     ReservoirState,
     Settings,
     Strategy,
-    WellLogic,
 )
 from .logic import State as LogicState
 from .volume import Balance, Meter
@@ -64,25 +67,30 @@ STORAGE_VERSION = 1
 type WellManagementConfigEntry = ConfigEntry[System]
 
 
+def _number(state: State | None) -> float | None:
+    if state is None:
+        return None
+    try:
+        value = float(state.state)
+    except ValueError:
+        return None
+    return value if math.isfinite(value) else None
+
+
 def _read(
     hass: HomeAssistant,
     entity_id: str | None,
     converter: type[BaseUnitConverter],
     unit: str,
-) -> tuple[float | None, State | None]:
+) -> float | None:
     """Return the value of a sensor in the given unit."""
-    if not entity_id or (state := hass.states.get(entity_id)) is None:
-        return None, None
-    try:
-        value = float(state.state)
-    except ValueError:
-        return None, state
-    if not math.isfinite(value):
-        return None, state
+    state = hass.states.get(entity_id) if entity_id else None
+    if (value := _number(state)) is None:
+        return None
     source = state.attributes.get(ATTR_UNIT_OF_MEASUREMENT)
     if source in converter.VALID_UNITS:
         value = converter.convert(value, source, unit)
-    return value, state
+    return value
 
 
 def _read_switch(hass: HomeAssistant, entity_id: str | None) -> bool | None:
@@ -92,27 +100,214 @@ def _read_switch(hass: HomeAssistant, entity_id: str | None) -> bool | None:
     return state.state == STATE_ON
 
 
-class Reservoir:
-    """One reservoir and its water balance."""
+def litres_per_metre(diameter: float | None) -> float | None:
+    """Return the litres in one metre of a round well."""
+    return math.pi * (diameter / 2) ** 2 * 1000 if diameter else None
+
+
+class Place:
+    """A well or a reservoir: somewhere with a water level."""
+
+    kind: str
 
     def __init__(
-        self, hass: HomeAssistant, subentry: ConfigSubentry, saved: dict[str, Any]
+        self,
+        hass: HomeAssistant,
+        key: str,
+        config: Mapping[str, Any],
+        saved: Mapping[str, Any],
+    ) -> None:
+        """Set up the place."""
+        self.hass = hass
+        self.key = key
+        self.config = config
+        self.gauge_config: Mapping[str, Any] = config.get(c.CONF_GAUGE, {})
+        self.gauge = Gauge(**saved.get("gauge", {}))
+        self.gauge.ignored = [
+            item for item in self.gauge.ignored if Signal(item) in self.signals
+        ]
+        self.reading = Reading()
+        self.level_reported: datetime | None = None
+        self.lost: list[str] = []
+        self.pump: Pump | None = None
+
+    @property
+    def signals(self) -> list[Signal]:
+        """Return the sensors this place has."""
+        found = {
+            Signal.LEVEL: c.CONF_LEVEL,
+            Signal.LOW: c.CONF_LOW_FLOAT,
+            Signal.HIGH: c.CONF_HIGH_FLOAT,
+        }
+        return [signal for signal, key in found.items() if self.gauge_config.get(key)]
+
+    @property
+    def sources(self) -> list[str]:
+        """Return the entities that this place depends on."""
+        keys = (c.CONF_LEVEL, c.CONF_LOW_FLOAT, c.CONF_HIGH_FLOAT)
+        return [self.gauge_config[key] for key in keys if self.gauge_config.get(key)]
+
+    @property
+    def height(self) -> float | None:
+        """Return the largest possible level."""
+        return self.gauge_config.get(c.CONF_HEIGHT)
+
+    @property
+    def litres_per_unit(self) -> float | None:
+        """Return the litres in one unit of the level."""
+        raise NotImplementedError
+
+    def side(self, level: float) -> Side | None:
+        """Return which floats a level clearly speaks against."""
+        raise NotImplementedError
+
+    def may_ignore(self, signal: Signal) -> bool:
+        """Return whether enough sensors are left without this one."""
+        left = {*self.signals} - {Signal(item) for item in self.gauge.ignored}
+        return self.is_enough(left - {signal})
+
+    def is_enough(self, left: set[Signal]) -> bool:
+        """Return whether these sensors can protect the pumps."""
+        raise NotImplementedError
+
+    def _raw_level(self) -> float | None:
+        """Return the sensor value in the unit of this place."""
+        config = self.gauge_config
+        entity_id = config.get(c.CONF_LEVEL)
+        state = self.hass.states.get(entity_id) if entity_id else None
+        self.level_reported = dt_util.as_local(state.last_reported) if state else None
+        if (value := _number(state)) is None:
+            return None
+        unit = state.attributes.get(ATTR_UNIT_OF_MEASUREMENT)
+        if unit == PERCENTAGE:
+            return value * self.height / 100 if self.height else None
+        if unit in VolumeConverter.VALID_UNITS:
+            litres = VolumeConverter.convert(value, unit, UnitOfVolume.LITERS)
+            return litres / self.litres_per_unit if self.litres_per_unit else None
+        if unit in DistanceConverter.VALID_UNITS:
+            value = DistanceConverter.convert(value, unit, UnitOfLength.METERS)
+        if config.get(c.CONF_LEVEL_TYPE) == c.LEVEL_FROM_TOP:
+            return self.height - value if self.height else None
+        return value
+
+    def _raw_float(self, entity_key: str, state_key: str) -> bool | None:
+        value = _read_switch(self.hass, self.gauge_config.get(entity_key))
+        if value is None:
+            return None
+        return value == (self.gauge_config.get(state_key, STATE_ON) == STATE_ON)
+
+    def read(self, now: datetime) -> None:
+        """Read the sensors and look for contradictions."""
+        ignored = self.gauge.ignored
+        level = self._raw_level()
+        low = self._raw_float(c.CONF_LOW_FLOAT, c.CONF_LOW_STATE)
+        high = self._raw_float(c.CONF_HIGH_FLOAT, c.CONF_HIGH_STATE)
+        values = {Signal.LEVEL: level, Signal.LOW: low, Signal.HIGH: high}
+        self.lost = [
+            str(signal)
+            for signal in self.signals
+            if values[signal] is None and signal not in ignored
+        ]
+        if Signal.LEVEL in ignored:
+            level = None
+        low = None if Signal.LOW in ignored else low
+        high = None if Signal.HIGH in ignored else high
+
+        level, nonsense = self.gauge.check_level(now, level, self.height)
+        self.reading = Reading(level, low, high)
+        suspects = judge(
+            self.side(level) if level is not None else None,
+            low,
+            high,
+            self._stuck(low, high),
+        )
+        if nonsense and not suspects:
+            suspects = (Signal.LEVEL,)
+        self.gauge.confirm(now, suspects)
+
+    def _stuck(self, low: bool | None, high: bool | None) -> Signal | None:
+        return None
+
+
+class Well(Place):
+    """A well. Its level is the height of the water column in metres."""
+
+    kind = c.PART_WELL
+
+    @property
+    def litres_per_unit(self) -> float | None:
+        """Return the litres in one metre."""
+        return litres_per_metre(self.config.get(c.CONF_DIAMETER))
+
+    @property
+    def stored(self) -> float | None:
+        """Return the litres in the well, if its size is known."""
+        if self.reading.level is None or self.litres_per_unit is None:
+            return None
+        return self.reading.level * self.litres_per_unit
+
+    def side(self, level: float) -> Side | None:
+        """Compare with the stop level, which both floats have to agree with."""
+        if self.pump is None or self.pump.settings.strategy not in (
+            Strategy.FIXED,
+            Strategy.ADAPTIVE,
+        ):
+            return None
+        settings = self.pump.settings
+        if level < settings.stop_level:
+            return Side.LOW
+        if level >= settings.stop_level + settings.min_spread:
+            return Side.HIGH
+        return None
+
+    def is_enough(self, left: set[Signal]) -> bool:
+        """Something has to tell when the well runs dry."""
+        return bool(left & {Signal.LEVEL, Signal.LOW})
+
+
+class Reservoir(Place):
+    """A reservoir. Its level is metres with a height, otherwise a share of 1."""
+
+    kind = c.PART_RESERVOIR
+
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        key: str,
+        config: Mapping[str, Any],
+        saved: Mapping[str, Any],
     ) -> None:
         """Set up the reservoir."""
-        self.hass = hass
-        self.subentry = subentry
-        self.config = subentry.data
+        super().__init__(hass, key, config, saved)
         self.wells: list[Well] = []
         self.state = ReservoirState.UNKNOWN
-        self.inflow: float | None = None
-        self.outflow: float | None = None
         self.balance = Balance(**saved.get("balance", {}))
-        self.outlet = Meter(**saved.get("outlet", {}))
+
+    @property
+    def height(self) -> float:
+        """Return the largest possible level."""
+        return super().height or 1.0
+
+    @property
+    def volume(self) -> float:
+        """Return the nominal litres."""
+        return self.config[c.CONF_VOLUME]
+
+    @property
+    def litres_per_unit(self) -> float:
+        """Return the litres in one unit of the level."""
+        return self.volume / self.height
 
     @property
     def usable(self) -> float:
         """Return the litres between empty and full."""
-        return self.config[c.CONF_VOLUME] * self.config[c.CONF_FILL_PERCENT] / 100
+        return self.volume * self.config[c.CONF_FILL_PERCENT] / 100
+
+    @property
+    def percent(self) -> float | None:
+        """Return the measured level in percent."""
+        level = self.reading.level
+        return None if level is None else level / self.height * 100
 
     @property
     def stored(self) -> float | None:
@@ -120,83 +315,92 @@ class Reservoir:
         return self.balance.stored
 
     @property
+    def inflow(self) -> float | None:
+        """Return the flow from all wells."""
+        flows = [well.pump.flow for well in self.wells]
+        return None if None in flows or not flows else sum(flows)
+
+    @property
+    def outflow(self) -> float | None:
+        """Return the flow to the garden."""
+        return self.pump.flow if self.pump else None
+
+    @property
     def filling(self) -> bool | None:
         """Return whether a well is moving water into the reservoir."""
-        pumping = [well.pumping for well in self.wells]
+        pumping = [well.pump.pumping for well in self.wells]
         if any(pumping):
             return True
         return None if None in pumping or not pumping else False
 
     @property
-    def sources(self) -> list[str]:
-        """Return the entities that this reservoir depends on."""
-        keys = (
-            c.CONF_FULL_FLOAT,
-            c.CONF_EMPTY_FLOAT,
-            c.CONF_RESERVOIR_LEVEL,
-            c.CONF_OUTLET_FLOW,
-            c.CONF_OUTLET_TOTAL,
-        )
-        return [self.config[key] for key in keys if self.config.get(key)]
+    def needs_full(self) -> bool:
+        """Return whether a pump of ours could overfill the reservoir."""
+        return any(well.pump.settings.has_switch for well in self.wells)
 
-    def _read_level(self) -> tuple[ReservoirState, float | None]:
-        """Return the state and litres from a continuous level sensor."""
-        entity_id = self.config[c.CONF_RESERVOIR_LEVEL]
-        value, state = _read(self.hass, entity_id, VolumeConverter, UnitOfVolume.LITERS)
-        if value is None or state is None:
-            return ReservoirState.UNKNOWN, None
-        nominal = self.config[c.CONF_VOLUME]
-        unit = state.attributes.get(ATTR_UNIT_OF_MEASUREMENT)
-        litres = value if unit in VolumeConverter.VALID_UNITS else value * nominal / 100
-        percent = litres / nominal * 100
-        if percent >= self.config[c.CONF_FULL_AT]:
-            return ReservoirState.FULL, litres
-        if percent <= self.config[c.CONF_EMPTY_AT]:
-            return ReservoirState.EMPTY, litres
-        return ReservoirState.PARTIAL, litres
+    def side(self, level: float) -> Side:
+        """Compare with the middle between empty and full."""
+        middle = (self.config[c.CONF_EMPTY_AT] + self.config[c.CONF_FULL_AT]) / 2
+        return Side.LOW if level / self.height * 100 < middle else Side.HIGH
 
-    def _read_floats(self) -> ReservoirState:
-        full = _read_switch(self.hass, self.config.get(c.CONF_FULL_FLOAT))
-        if full is None:
-            # Without it nobody would notice that the reservoir overflows.
-            return ReservoirState.UNKNOWN
-        full = full == (self.config[c.CONF_FULL_STATE] == STATE_ON)
-        empty = _read_switch(self.hass, self.config.get(c.CONF_EMPTY_FLOAT))
-        if empty is not None:
-            empty = empty == (self.config[c.CONF_EMPTY_STATE] == STATE_ON)
-        if full:
-            return ReservoirState.CONFLICT if empty else ReservoirState.FULL
-        return ReservoirState.EMPTY if empty else ReservoirState.PARTIAL
+    def is_enough(self, left: set[Signal]) -> bool:
+        """The inlet needs to know "full", the outlet needs to know "empty"."""
+        if self.needs_full and not left & {Signal.LEVEL, Signal.HIGH}:
+            return False
+        guards = self.pump and self.pump.settings.strategy is not Strategy.NONE
+        if guards and self.pump.settings.has_switch:
+            return bool(left & {Signal.LEVEL, Signal.LOW})
+        return bool(left)
 
-    def update(self, now: datetime) -> None:
-        """Read the sensors and advance the water balance."""
-        flow_id = self.config.get(c.CONF_OUTLET_FLOW)
-        total_id = self.config.get(c.CONF_OUTLET_TOTAL)
-        self.outflow, _ = _read(
-            self.hass,
-            flow_id,
-            VolumeFlowRateConverter,
-            UnitOfVolumeFlowRate.LITERS_PER_MINUTE,
-        )
-        total, _ = _read(self.hass, total_id, VolumeConverter, UnitOfVolume.LITERS)
-        litres_out = self.outlet.advance(now, total, None if total_id else self.outflow)
-        if not (flow_id or total_id):
-            litres_out = None
-
-        flows = [well.flow for well in self.wells]
-        self.inflow = None if None in flows or not flows else sum(flows)
-
-        if self.config.get(c.CONF_RESERVOIR_LEVEL):
-            self.state, self.balance.stored = self._read_level()
-            return
-        self.state = self._read_floats()
-        parts = [well.litres for well in self.wells]
+    def _litres(self) -> tuple[float | None, float | None]:
+        """Return the litres in and out since the last step, or None if unmeasured."""
+        parts = [well.pump.litres for well in self.wells]
         litres_in = None if None in parts else sum(parts)
-        self.balance.update(self.state, self.usable, litres_in, litres_out)
+        if self.config.get(c.CONF_UNMETERED):
+            litres_in = None
+        return litres_in, self.pump.litres if self.pump else None
 
-    def as_dict(self) -> dict[str, Any]:
-        """Return what has to survive a restart."""
-        return {"balance": self.balance.as_dict(), "outlet": asdict(self.outlet)}
+    def _stuck(self, low: bool | None, high: bool | None) -> Signal | None:
+        limit = max(self.volume * c.STUCK_SHARE, c.STUCK_MINIMUM)
+        return self.gauge.find_stuck(low, high, *self._litres(), limit)
+
+    def read(self, now: datetime) -> None:
+        """Read the sensors and advance the water balance."""
+        super().read(now)
+        percent, reading = self.percent, self.reading
+        full = bool(reading.high) or (
+            percent is not None and percent >= self.config[c.CONF_FULL_AT]
+        )
+        empty = bool(reading.low) or (
+            percent is not None and percent <= self.config[c.CONF_EMPTY_AT]
+        )
+        # A number that makes no sense is left out, so the floats can carry on.
+        disputed = self.gauge.suspects and not (
+            self.gauge.suspects == [Signal.LEVEL] and reading.level is None
+        )
+        if disputed or (full and empty):
+            self.state = ReservoirState.CONFLICT
+        elif full:
+            self.state = ReservoirState.FULL
+        elif empty:
+            self.state = ReservoirState.EMPTY
+        elif percent is None and reading.high is None and reading.low is None:
+            self.state = ReservoirState.UNKNOWN
+        else:
+            self.state = ReservoirState.PARTIAL
+
+        if percent is not None:
+            self.balance.stored = percent * self.volume / 100
+        else:
+            self.balance.update(self.state, self.usable, *self._litres())
+
+    @property
+    def fill_state(self) -> ReservoirState:
+        """Return the state for filling, which must never miss "full"."""
+        blind = self.percent is None and self.reading.high is None
+        if blind and self.state is not ReservoirState.CONFLICT:
+            return ReservoirState.UNKNOWN
+        return self.state
 
 
 # Settings that entities change at runtime.
@@ -217,41 +421,65 @@ def _plain(value: Any) -> Any:
     return value.isoformat() if isinstance(value, time) else value
 
 
-class Well:
-    """One well, its pump and its logic."""
+class Pump:
+    """One pump with its meter and its logic."""
 
     def __init__(
-        self, hass: HomeAssistant, subentry: ConfigSubentry, saved: dict[str, Any]
+        self,
+        hass: HomeAssistant,
+        place: Place,
+        purpose: Purpose,
+        config: Mapping[str, Any],
+        saved: Mapping[str, Any],
     ) -> None:
-        """Set up the well."""
+        """Set up the pump."""
         self.hass = hass
-        self.subentry = subentry
-        self.config = subentry.data
-        self.reservoir: Reservoir | None = None
+        self.place = place
+        self.config = config
+        self.pump_config: Mapping[str, Any] = config.get(c.CONF_PUMP, {})
+        self.switch: str | None = self.pump_config.get(c.CONF_SWITCH)
         self.decision: Decision | None = None
-        self.level: float | None = None
         self.flow: float | None = None
         self.power: float | None = None
         self.litres: float | None = None
         self.pumping: bool | None = None
-        self.logic = WellLogic(
-            self._load_settings(saved), LogicState.from_dict(saved.get("state", {}))
+        self.logic = PumpLogic(
+            self._load_settings(purpose, saved),
+            LogicState.from_dict(saved.get("state", {})),
         )
         self.meter = Meter(**saved.get("meter", {}))
         self.water_today: float = saved.get("water_today", 0.0)
         self.water_day: str | None = saved.get("water_day")
+        place.pump = self
 
-    def _load_settings(self, saved: dict[str, Any]) -> Settings:
+    @property
+    def key(self) -> str:
+        """Return an identifier that is unique in the system."""
+        if isinstance(self.place, Reservoir):
+            return c.PART_OUTLET
+        return self.place.key
+
+    def _load_settings(self, purpose: Purpose, saved: Mapping[str, Any]) -> Settings:
         """Combine the dialog with what was changed at runtime.
 
         The dialog wins for values that were edited in it since the last start.
         """
         form = self.config.get(c.CONF_SETTINGS, {})
         base = saved.get("base", {})
-        values: dict[str, Any] = {"strategy": Strategy(self.config[c.CONF_STRATEGY])}
+        guard = purpose is Purpose.GUARD
+        values: dict[str, Any] = {
+            "purpose": purpose,
+            "strategy": Strategy(self.config.get(c.CONF_STRATEGY, Strategy.NONE)),
+            "has_switch": bool(self.switch),
+            "dry_protected": self.pump_config.get(c.CONF_DRY_PROTECTED, False),
+            "self_stopping": self.pump_config.get(c.CONF_SELF_STOPPING, False),
+        }
         for table, source in (
-            (c.PROTECTION, self.config.get(c.CONF_PROTECTION, {})),
-            (c.TIMED, form),
+            (
+                c.GUARD_PROTECTION if guard else c.PROTECTION,
+                self.config.get(c.CONF_PROTECTION, {}),
+            ),
+            (c.TIMES, form),
         ):
             for key, tunable in table.items():
                 values[key] = source.get(key, tunable.default) * tunable.factor
@@ -264,7 +492,30 @@ class Well:
                 value = form[key]
             if value is not None:
                 values[key] = parse(value)
+        if isinstance(self.place, Reservoir):
+            values |= self._reservoir_levels(self.place)
         return Settings(**values)
+
+    @staticmethod
+    def _reservoir_levels(place: Reservoir) -> dict[str, Any]:
+        """Protect the outlet pump by the limits of the reservoir."""
+        signals = {*place.signals}
+        if Signal.LEVEL in signals:
+            strategy = Strategy.FIXED
+        elif Signal.LOW in signals:
+            strategy = Strategy.FLOATS
+        else:
+            strategy = Strategy.NONE
+        unit = place.height / 100
+        empty = place.config[c.CONF_EMPTY_AT]
+        return {
+            "strategy": strategy,
+            "stop_level": empty * unit,
+            "start_level": (empty + c.RESUME_PERCENT) * unit,
+            "min_spread": c.RESUME_PERCENT * unit,
+            # As soon as the low float is wet again there is water to use.
+            "float_rest": 0,
+        }
 
     @property
     def settings(self) -> Settings:
@@ -276,50 +527,33 @@ class Well:
         """Return the settings that entities can change, ready for storage."""
         return {key: _plain(getattr(self.settings, key)) for key in RUNTIME_SETTINGS}
 
-    def apply_form(self, form: dict[str, Any]) -> None:
-        """Take over values that were just confirmed in the dialog."""
-        for key, parse in RUNTIME_SETTINGS.items():
-            if key in form:
-                setattr(self.settings, key, parse(form[key]))
-
     @property
     def has_meter(self) -> bool:
         """Return whether pumped water is measured."""
-        return bool(self.config.get(c.CONF_FLOW) or self.config.get(c.CONF_TOTAL))
+        return any(self.pump_config.get(key) for key in (c.CONF_FLOW, c.CONF_TOTAL))
 
     @property
     def sources(self) -> list[str]:
-        """Return the entities that this well depends on."""
-        keys = (
-            c.CONF_PUMP,
-            c.CONF_LEVEL,
-            c.CONF_FLOW,
-            c.CONF_TOTAL,
-            c.CONF_POWER,
-            c.CONF_ECONOMY_ENTITY,
-        )
-        return [self.config[key] for key in keys if self.config.get(key)]
+        """Return the entities that this pump depends on."""
+        keys = (c.CONF_SWITCH, c.CONF_FLOW, c.CONF_TOTAL, c.CONF_POWER)
+        found = [self.pump_config.get(key) for key in keys]
+        found.append(self.config.get(c.CONF_ECONOMY_ENTITY))
+        return [entity_id for entity_id in found if entity_id]
 
-    def update(self, now: datetime) -> Inputs:
-        """Read the sensors of the well."""
-        hass, config = self.hass, self.config
-        level, level_state = _read(
-            hass, config.get(c.CONF_LEVEL), DistanceConverter, UnitOfLength.METERS
-        )
-        if level is not None and config.get(c.CONF_LEVEL_TYPE) == c.LEVEL_FROM_TOP:
-            level = config[c.CONF_WELL_DEPTH] - level
-        self.level = level
-        self.flow, _ = _read(
+    def read(self, now: datetime) -> None:
+        """Read the sensors of the pump."""
+        hass, config = self.hass, self.pump_config
+        self.flow = _read(
             hass,
             config.get(c.CONF_FLOW),
             VolumeFlowRateConverter,
             UnitOfVolumeFlowRate.LITERS_PER_MINUTE,
         )
-        self.power, _ = _read(
+        self.power = _read(
             hass, config.get(c.CONF_POWER), PowerConverter, UnitOfPower.WATT
         )
         total_id = config.get(c.CONF_TOTAL)
-        total, _ = _read(hass, total_id, VolumeConverter, UnitOfVolume.LITERS)
+        total = _read(hass, total_id, VolumeConverter, UnitOfVolume.LITERS)
         self.litres = self.meter.advance(now, total, None if total_id else self.flow)
         if not self.has_meter:
             self.litres = None
@@ -327,22 +561,30 @@ class Well:
             self.water_day, self.water_today = today, 0.0
         self.water_today += self.litres or 0.0
 
-        gate = config.get(c.CONF_ECONOMY_ENTITY)
+    def evaluate(self, now: datetime, reservoir: Reservoir | None) -> None:
+        """Decide what the pump should do."""
+        place, reading = self.place, self.place.reading
+        gate = self.config.get(c.CONF_ECONOMY_ENTITY)
         seen = Inputs(
             now=now,
-            switch_on=_read_switch(hass, config[c.CONF_PUMP]),
-            level=level,
-            level_reported=(
-                dt_util.as_local(level_state.last_reported) if level_state else None
-            ),
+            switch_on=_read_switch(self.hass, self.switch),
+            level=reading.level,
+            level_reported=place.level_reported,
+            low=reading.low,
+            # For a reservoir "high" means full, which its outlet need not wait for.
+            high=None if isinstance(place, Reservoir) else reading.high,
             flow=self.flow,
             power=self.power,
-            economy_allowed=(_read_switch(hass, gate) is True) if gate else None,
+            economy_allowed=((_read_switch(self.hass, gate) is True) if gate else None),
         )
+        if reservoir:
+            seen = replace(
+                seen, reservoir=reservoir.fill_state, stored=reservoir.stored
+            )
         self.pumping = self.logic.is_pumping(seen)
         if self.pumping is None and seen.switch_on is False:
             self.pumping = False
-        return seen
+        self.decision = self.logic.evaluate(seen)
 
     def as_dict(self) -> dict[str, Any]:
         """Return what has to survive a restart."""
@@ -357,14 +599,15 @@ class Well:
 
 
 class System:
-    """All wells and reservoirs of the config entry."""
+    """One water system: its wells, its reservoir and their pumps."""
 
     def __init__(self, hass: HomeAssistant, entry: WellManagementConfigEntry) -> None:
         """Set up the system."""
         self.hass = hass
         self.entry = entry
-        self.wells: dict[str, Well] = {}
-        self.reservoirs: dict[str, Reservoir] = {}
+        self.type = c.SystemType(entry.data[c.CONF_TYPE])
+        self.wells: list[Well] = []
+        self.reservoir: Reservoir | None = None
         self._store: Store[dict[str, Any]] = Store(
             hass, STORAGE_VERSION, f"{c.DOMAIN}.{entry.entry_id}"
         )
@@ -372,21 +615,49 @@ class System:
         self._save_pending = False
         self._stopped = False
 
+    @property
+    def places(self) -> Iterator[Place]:
+        """Return the wells and the reservoir."""
+        yield from self.wells
+        if self.reservoir:
+            yield self.reservoir
+
+    @property
+    def pumps(self) -> Iterator[Pump]:
+        """Return all pumps."""
+        return (place.pump for place in self.places if place.pump)
+
+    def name(self, place: Place) -> str:
+        """Return a name for messages."""
+        if place.kind == c.PART_WELL and place.key in self.entry.subentries:
+            return self.entry.subentries[place.key].title
+        return self.entry.title
+
     async def async_load(self) -> None:
-        """Create the wells and reservoirs from the subentries."""
+        """Create the parts from the configuration."""
         saved = await self._store.async_load() or {}
-        for key, subentry in self.entry.subentries.items():
-            if subentry.subentry_type == c.SUBENTRY_RESERVOIR:
-                self.reservoirs[key] = Reservoir(
-                    self.hass, subentry, saved.get(key, {})
+        data = self.entry.data
+        if c.PART_RESERVOIR in data:
+            key = c.PART_RESERVOIR
+            self.reservoir = Reservoir(self.hass, key, data[key], saved.get(key, {}))
+            outlet = data.get(c.PART_OUTLET, {})
+            if any(outlet.get(c.CONF_PUMP, {}).get(key) for key in _PUMP_ENTITIES):
+                Pump(
+                    self.hass,
+                    self.reservoir,
+                    Purpose.GUARD,
+                    outlet,
+                    saved.get("pump_outlet", {}),
                 )
-        for key, subentry in self.entry.subentries.items():
-            if subentry.subentry_type == c.SUBENTRY_WELL:
-                well = self.wells[key] = Well(self.hass, subentry, saved.get(key, {}))
-                target = subentry.data.get(c.CONF_RESERVOIR)
-                if reservoir := self.reservoirs.get(target):
-                    well.reservoir = reservoir
-                    reservoir.wells.append(well)
+        wells = {c.PART_WELL: data[c.PART_WELL]} if c.PART_WELL in data else {}
+        wells |= {key: item.data for key, item in self.entry.subentries.items()}
+        purpose = Purpose.FILL if self.reservoir else Purpose.GUARD
+        for key, config in wells.items():
+            well = Well(self.hass, key, config, saved.get(key, {}))
+            Pump(self.hass, well, purpose, config, saved.get(f"pump_{key}", {}))
+            self.wells.append(well)
+            if self.reservoir:
+                self.reservoir.wells.append(well)
 
     @callback
     def async_start(self) -> None:
@@ -394,16 +665,16 @@ class System:
 
         @callback
         def _started(_: HomeAssistant) -> None:
-            sources: Iterable[str] = {
+            sources = {
                 source
-                for part in (*self.wells.values(), *self.reservoirs.values())
+                for part in (*self.places, *self.pumps)
                 for source in part.sources
             }
             self.entry.async_on_unload(
                 async_track_state_change_event(self.hass, sources, self._changed)
             )
             self.entry.async_on_unload(
-                async_track_time_interval(self.hass, self._tick, TICK)
+                async_track_time_interval(self.hass, self._changed, TICK)
             )
             self.async_update()
 
@@ -413,11 +684,7 @@ class System:
         )
 
     @callback
-    def _changed(self, _: Event) -> None:
-        self.async_update()
-
-    @callback
-    def _tick(self, _: datetime) -> None:
+    def _changed(self, _: Any) -> None:
         self.async_update()
 
     @callback
@@ -425,36 +692,33 @@ class System:
         """Read everything, decide and act."""
         if self._stopped:
             return
-        urgent = False
         now = dt_util.now()
-        seen = {key: well.update(now) for key, well in self.wells.items()}
-        for reservoir in self.reservoirs.values():
-            reservoir.update(now)
-        for key, well in self.wells.items():
-            inputs = seen[key]
-            if well.reservoir:
-                inputs = Inputs(
-                    **{
-                        **inputs.__dict__,
-                        "reservoir": well.reservoir.state,
-                        "stored": well.reservoir.stored,
-                    }
-                )
-            before = well.decision
-            well.decision = well.logic.evaluate(inputs)
-            if before is None or before.status is not well.decision.status:
+        urgent = False
+        for pump in self.pumps:
+            pump.read(now)
+        for place in self.places:
+            before = list(place.gauge.suspects)
+            place.read(now)
+            urgent |= before != place.gauge.suspects
+            self._update_conflict(place)
+        for pump in self.pumps:
+            before = pump.decision
+            fills = pump.settings.purpose is Purpose.FILL
+            pump.evaluate(now, self.reservoir if fills else None)
+            if before is None or before.status is not pump.decision.status:
                 _LOGGER.debug(
-                    "%s: %s, pump should be %s",
-                    well.subentry.title,
-                    well.decision.status,
-                    well.decision.want,
+                    "%s, %s pump: %s, should be %s",
+                    self.name(pump.place),
+                    pump.key,
+                    pump.decision.status,
+                    pump.decision.want,
                 )
                 urgent = True
-            if well.decision.command is not None:
+            if pump.decision.command is not None:
                 self.entry.async_create_task(
-                    self.hass, self._async_switch(well, well.decision.command)
+                    self.hass, self._async_switch(pump, pump.decision.command)
                 )
-            self._update_issue(key, well)
+            self._update_fault(pump)
         self._save(urgent)
         for listener in list(self._listeners):
             listener()
@@ -466,33 +730,29 @@ class System:
             self._save_pending = True
             self._store.async_delay_save(self._data, SAVE_NOW if urgent else SAVE_DELAY)
 
-    async def _async_switch(self, well: Well, turn_on: bool) -> None:
-        pump = well.config[c.CONF_PUMP]
+    async def _async_switch(self, pump: Pump, turn_on: bool) -> None:
         _LOGGER.info(
             "%s: turning %s %s (%s)",
-            well.subentry.title,
-            pump,
+            self.name(pump.place),
+            pump.switch,
             "on" if turn_on else "off",
-            well.decision.status if well.decision else "shutdown",
+            "shutdown" if self._stopped else pump.decision.status,
         )
         try:
             await self.hass.services.async_call(
                 "homeassistant",
                 "turn_on" if turn_on else "turn_off",
-                {ATTR_ENTITY_ID: pump},
+                {ATTR_ENTITY_ID: pump.switch},
                 blocking=True,
             )
         except HomeAssistantError as err:
             # The logic notices the missing effect and repeats the command.
-            _LOGGER.warning(
-                "%s: %s did not respond: %s", well.subentry.title, pump, err
-            )
+            _LOGGER.warning("%s did not respond: %s", pump.switch, err)
 
     @callback
-    def _update_issue(self, key: str, well: Well) -> None:
-        fault = well.logic.state.fault
-        issue_id = f"fault_{key}"
-        if fault is None or well.settings.control is not Control.ACTIVE:
+    def _issue(self, issue_id: str, text: str | None, place: Place) -> None:
+        issue_id = f"{self.entry.entry_id}_{issue_id}"
+        if text is None:
             ir.async_delete_issue(self.hass, c.DOMAIN, issue_id)
             return
         ir.async_create_issue(
@@ -501,24 +761,61 @@ class System:
             issue_id,
             is_fixable=False,
             severity=ir.IssueSeverity.ERROR,
-            translation_key=f"fault_{fault}",
-            translation_placeholders={"well": well.subentry.title},
+            translation_key=text,
+            translation_placeholders={"name": self.name(place)},
         )
 
     @callback
-    def async_set(self, well: Well, key: str, value: Any) -> None:
+    def _update_fault(self, pump: Pump) -> None:
+        fault = pump.logic.state.fault
+        active = pump.settings.control is Control.ACTIVE
+        text = f"fault_{fault}" if fault and active else None
+        self._issue(f"fault_{pump.key}", text, pump.place)
+
+    @callback
+    def _update_conflict(self, place: Place) -> None:
+        suspects = place.gauge.suspects
+        text = None
+        if suspects:
+            text = suspects[0] if len(suspects) == 1 else "unknown"
+            text = f"conflict_{place.kind}_{text}"
+        self._issue(f"conflict_{place.key}", text, place)
+
+    @callback
+    def async_set(self, pump: Pump, key: str, value: Any) -> None:
         """Change a setting at runtime."""
-        if key == "control" and value is not well.settings.control:
+        if key == "control" and value is not pump.settings.control:
             # Problems seen in one control state say nothing about the next.
-            well.logic.reset()
-        setattr(well.settings, key, value)
+            pump.logic.reset()
+        setattr(pump.settings, key, value)
         self._save(urgent=True)
         self.async_update()
 
     @callback
-    def async_reset(self, well: Well) -> None:
+    def async_apply_form(self, pump: Pump, form: Mapping[str, Any]) -> None:
+        """Take over values that were just confirmed in the dialog."""
+        for key, parse in RUNTIME_SETTINGS.items():
+            if key in form:
+                setattr(pump.settings, key, parse(form[key]))
+        self._save(urgent=True)
+        self.async_update()
+
+    @callback
+    def async_reset(self, pump: Pump) -> None:
         """Clear a fault."""
-        well.logic.reset()
+        pump.logic.reset()
+        self._save(urgent=True)
+        self.async_update()
+
+    @callback
+    def async_ignore(self, place: Place, signal: Signal, ignore: bool) -> None:
+        """Leave a sensor out until the user takes it back."""
+        ignored = {*place.gauge.ignored} - {str(signal)}
+        if ignore:
+            ignored.add(str(signal))
+        place.gauge.ignored = sorted(ignored)
+        # The remaining sensors are judged anew.
+        place.gauge.suspects = []
         self._save(urgent=True)
         self.async_update()
 
@@ -530,17 +827,28 @@ class System:
 
     def _data(self) -> dict[str, Any]:
         self._save_pending = False
-        parts = {**self.wells, **self.reservoirs}
-        return {key: part.as_dict() for key, part in parts.items()}
+        data: dict[str, Any] = {
+            place.key: {"gauge": place.gauge.as_dict()} for place in self.places
+        }
+        if self.reservoir:
+            data[self.reservoir.key]["balance"] = self.reservoir.balance.as_dict()
+        return data | {f"pump_{pump.key}": pump.as_dict() for pump in self.pumps}
 
     async def async_shutdown(self) -> None:
-        """Leave no pump running without supervision."""
+        """Leave no pump running that needs supervision."""
         self._stopped = True
-        for well in self.wells.values():
-            if well.settings.control is Control.ACTIVE and _read_switch(
-                self.hass, well.config[c.CONF_PUMP]
+        for pump in self.pumps:
+            settings = pump.settings
+            guard = settings.purpose is Purpose.GUARD
+            if (
+                settings.control is not Control.ACTIVE
+                or not _read_switch(self.hass, pump.switch)
+                # The house may depend on this pump, and it can protect itself.
+                or (guard and settings.dry_protected)
             ):
-                await self._async_switch(well, False)
+                continue
+            pump.logic.state.restore = guard
+            await self._async_switch(pump, False)
         await self._store.async_save(self._data())
 
     async def _async_ha_stop(self, _: Event) -> None:
@@ -549,3 +857,6 @@ class System:
     async def async_remove(self) -> None:
         """Delete the stored data."""
         await self._store.async_remove()
+
+
+_PUMP_ENTITIES = (c.CONF_SWITCH, c.CONF_FLOW, c.CONF_TOTAL, c.CONF_POWER)

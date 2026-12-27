@@ -1,4 +1,4 @@
-"""Sensors of wells and reservoirs."""
+"""Sensors of wells, reservoirs and pumps."""
 
 from __future__ import annotations
 
@@ -17,9 +17,10 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import const as c
-from .entity import ReservoirEntity, WellEntity
-from .logic import ReservoirState, Status
-from .runtime import Reservoir, System, Well, WellManagementConfigEntry
+from .entity import PlaceEntity, PumpEntity, subentry_of
+from .gauge import Signal
+from .logic import ReservoirState, Status, Strategy
+from .runtime import Place, Pump, Reservoir, System, Well, WellManagementConfigEntry
 
 PARALLEL_UPDATES = 0
 
@@ -44,46 +45,66 @@ FLOW: dict[str, Any] = {
     "native_unit_of_measurement": UnitOfVolumeFlowRate.LITERS_PER_MINUTE,
     "suggested_display_precision": 1,
 }
+STORED: dict[str, Any] = {
+    "key": "stored",
+    "device_class": SensorDeviceClass.VOLUME_STORAGE,
+    "state_class": SensorStateClass.MEASUREMENT,
+    "native_unit_of_measurement": UnitOfVolume.LITERS,
+    "suggested_display_precision": 0,
+}
 
-WELL_SENSORS: tuple[Description[Well], ...] = (
+WATER_TODAY: Description[Pump] = Description(
+    key="water_today",
+    device_class=SensorDeviceClass.WATER,
+    state_class=SensorStateClass.TOTAL_INCREASING,
+    native_unit_of_measurement=UnitOfVolume.LITERS,
+    suggested_display_precision=0,
+    value=lambda pump: pump.water_today,
+    exists=lambda pump: pump.has_meter,
+)
+WELL_PUMP_SENSORS: tuple[Description[Pump], ...] = (
     Description(
         key="max_level",
         **LENGTH,
-        value=lambda well: well.logic.max_level,
-        exists=lambda well: bool(well.config.get(c.CONF_LEVEL)),
+        value=lambda pump: pump.logic.max_level,
+        exists=lambda pump: Signal.LEVEL in pump.place.signals,
     ),
     Description(
         key="effective_start",
         **LENGTH,
-        value=lambda well: well.logic.start_level,
-        exists=lambda well: well.settings.uses_level,
+        value=lambda pump: pump.logic.start_level,
+        exists=lambda pump: (
+            pump.settings.strategy in (Strategy.FIXED, Strategy.ADAPTIVE)
+        ),
     ),
+    WATER_TODAY,
+)
+WELL_SENSORS: tuple[Description[Well], ...] = (
     Description(
-        key="water_today",
-        device_class=SensorDeviceClass.WATER,
-        state_class=SensorStateClass.TOTAL_INCREASING,
-        native_unit_of_measurement=UnitOfVolume.LITERS,
-        suggested_display_precision=0,
-        value=lambda well: well.water_today,
-        exists=lambda well: well.has_meter,
+        **STORED,
+        value=lambda well: well.stored,
+        exists=lambda well: (
+            Signal.LEVEL in well.signals and well.litres_per_unit is not None
+        ),
     ),
 )
-
 RESERVOIR_SENSORS: tuple[Description[Reservoir], ...] = (
+    Description(**STORED, value=lambda reservoir: reservoir.stored),
     Description(
-        key="stored",
-        device_class=SensorDeviceClass.VOLUME_STORAGE,
-        state_class=SensorStateClass.MEASUREMENT,
-        native_unit_of_measurement=UnitOfVolume.LITERS,
-        suggested_display_precision=0,
-        value=lambda reservoir: reservoir.stored,
+        key="inflow",
+        **FLOW,
+        value=lambda reservoir: reservoir.inflow,
+        exists=lambda reservoir: any(
+            well.pump.pump_config.get(c.CONF_FLOW) for well in reservoir.wells
+        ),
     ),
-    Description(key="inflow", **FLOW, value=lambda reservoir: reservoir.inflow),
     Description(
         key="outflow",
         **FLOW,
         value=lambda reservoir: reservoir.outflow,
-        exists=lambda reservoir: bool(reservoir.config.get(c.CONF_OUTLET_FLOW)),
+        exists=lambda reservoir: bool(
+            reservoir.pump and reservoir.pump.pump_config.get(c.CONF_FLOW)
+        ),
     ),
 )
 
@@ -95,118 +116,122 @@ async def async_setup_entry(
 ) -> None:
     """Create the sensors."""
     system = entry.runtime_data
-    for key, well in system.wells.items():
-        async_add_entities(
-            [
-                StatusSensor(system, well),
-                *(
-                    WellSensor(system, well, item)
-                    for item in WELL_SENSORS
-                    if item.exists(well)
-                ),
-            ],
-            config_subentry_id=key,
-        )
-    for key, reservoir in system.reservoirs.items():
-        async_add_entities(
-            [
-                ReservoirStateSensor(system, reservoir),
-                *(
-                    ReservoirSensor(system, reservoir, item)
-                    for item in RESERVOIR_SENSORS
-                    if item.exists(reservoir)
-                ),
-            ],
-            config_subentry_id=key,
-        )
+    for well in system.wells:
+        entities: list[SensorEntity] = [StatusSensor(system, well.pump, "status")]
+        entities += [
+            PumpSensor(system, well.pump, item)
+            for item in WELL_PUMP_SENSORS
+            if item.exists(well.pump)
+        ]
+        entities += [
+            PlaceSensor(system, well, item)
+            for item in WELL_SENSORS
+            if item.exists(well)
+        ]
+        async_add_entities(entities, config_subentry_id=subentry_of(system, well))
+    if reservoir := system.reservoir:
+        entities = [ReservoirStateSensor(system, reservoir)]
+        entities += [
+            PlaceSensor(system, reservoir, item)
+            for item in RESERVOIR_SENSORS
+            if item.exists(reservoir)
+        ]
+        if pump := reservoir.pump:
+            entities.append(StatusSensor(system, pump, "status"))
+            if WATER_TODAY.exists(pump):
+                entities.append(PumpSensor(system, pump, WATER_TODAY))
+        async_add_entities(entities)
 
 
-class WellSensor(WellEntity, SensorEntity):
-    """A numeric sensor of a well."""
+class PlaceSensor[T: Place](PlaceEntity, SensorEntity):
+    """A numeric sensor of a well or a reservoir."""
 
-    entity_description: Description[Well]
+    entity_description: Description[T]
 
-    def __init__(self, system: System, well: Well, item: Description[Well]) -> None:
+    def __init__(self, system: System, place: T, item: Description[T]) -> None:
         """Set up the sensor."""
-        super().__init__(system, well, item.key)
+        super().__init__(system, place, item.key)
         self.entity_description = item
 
     @property
     def native_value(self) -> float | None:
         """Return the value."""
-        return self.entity_description.value(self.well)
+        return self.entity_description.value(self.place)
 
 
-class ReservoirSensor(ReservoirEntity, SensorEntity):
-    """A numeric sensor of a reservoir."""
+class PumpSensor(PumpEntity, SensorEntity):
+    """A numeric sensor of a pump."""
 
-    entity_description: Description[Reservoir]
+    entity_description: Description[Pump]
 
-    def __init__(
-        self, system: System, reservoir: Reservoir, item: Description[Reservoir]
-    ) -> None:
+    def __init__(self, system: System, pump: Pump, item: Description[Pump]) -> None:
         """Set up the sensor."""
-        super().__init__(system, reservoir, item.key)
+        super().__init__(system, pump, item.key)
         self.entity_description = item
 
     @property
     def native_value(self) -> float | None:
         """Return the value."""
-        return self.entity_description.value(self.reservoir)
+        return self.entity_description.value(self.pump)
 
 
-class StatusSensor(WellEntity, SensorEntity):
-    """Explains what the pump does and why."""
+def _gauge_attributes(place: Place) -> dict[str, Any]:
+    """Return what the user should know about the sensors."""
+    return {
+        "suspects": list(place.gauge.suspects),
+        "ignored": list(place.gauge.ignored),
+        "lost": list(place.lost),
+        "dry": place.reading.low,
+        "reached": place.reading.high,
+    }
+
+
+class StatusSensor(PumpEntity, SensorEntity):
+    """Explains what a pump does and why."""
 
     _attr_device_class = SensorDeviceClass.ENUM
     _attr_options = [*Status]
     _unrecorded_attributes = frozenset(
-        {"well_id", "reservoir_id", "pump", "level", "flow", "power", "level_type"}
-        | {"well_depth", "water_level", "flow_rate", "power_draw"}
+        {"system_id", "system_type", "switch", "level", "flow", "power"}
+        | {"height", "water_level", "flow_rate", "power_draw"}
     )
-
-    def __init__(self, system: System, well: Well) -> None:
-        """Set up the sensor."""
-        super().__init__(system, well, "status")
 
     @property
     def native_value(self) -> str | None:
         """Return the reason for the state of the pump."""
-        return self.well.decision.status if self.well.decision else None
+        return self.pump.decision.status if self.pump.decision else None
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         """Return details, and what the card needs to find its way."""
-        well, decision = self.well, self.well.decision
+        pump, decision = self.pump, self.pump.decision
+        gauge = pump.place.gauge_config
         return {
             "pump_should_be_on": decision.want if decision else None,
             "until": decision.until if decision else None,
-            "fault": well.logic.state.fault,
-            "well_id": well.subentry.subentry_id,
-            "reservoir_id": (
-                well.reservoir.subentry.subentry_id if well.reservoir else None
-            ),
-            "pump": well.config[c.CONF_PUMP],
-            "level": well.config.get(c.CONF_LEVEL),
-            "level_type": well.config.get(c.CONF_LEVEL_TYPE),
-            "well_depth": well.config.get(c.CONF_WELL_DEPTH),
-            "flow": well.config.get(c.CONF_FLOW),
-            "power": well.config.get(c.CONF_POWER),
-            "water_level": well.level,
-            "flow_rate": well.flow,
-            "power_draw": well.power,
+            "decided_by": decision.basis if decision else None,
+            "fault": pump.logic.state.fault,
+            **_gauge_attributes(pump.place),
+            "system_id": self.system.entry.entry_id,
+            "system_type": self.system.type,
+            "switch": pump.switch,
+            "level": gauge.get(c.CONF_LEVEL),
+            "height": gauge.get(c.CONF_HEIGHT),
+            "flow": pump.pump_config.get(c.CONF_FLOW),
+            "power": pump.pump_config.get(c.CONF_POWER),
+            "water_level": pump.place.reading.level,
+            "flow_rate": pump.flow,
+            "power_draw": pump.power,
         }
 
 
-class ReservoirStateSensor(ReservoirEntity, SensorEntity):
+class ReservoirStateSensor(PlaceEntity, SensorEntity):
     """Tells how full the reservoir is, as far as its sensors know."""
 
     _attr_device_class = SensorDeviceClass.ENUM
     _attr_options = [*ReservoirState]
-    _unrecorded_attributes = frozenset(
-        {"reservoir_id", "volume", "usable", "outlet_pump", "outlet_power"}
-        | {"outlet_flow"}
-    )
+    _unrecorded_attributes = frozenset({"system_id", "system_type", "volume", "usable"})
+    place: Reservoir
 
     def __init__(self, system: System, reservoir: Reservoir) -> None:
         """Set up the sensor."""
@@ -215,17 +240,15 @@ class ReservoirStateSensor(ReservoirEntity, SensorEntity):
     @property
     def native_value(self) -> str:
         """Return the state."""
-        return self.reservoir.state
+        return self.place.state
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         """Return what the card needs to find its way."""
-        config = self.reservoir.config
         return {
-            "reservoir_id": self.reservoir.subentry.subentry_id,
-            "volume": config[c.CONF_VOLUME],
-            "usable": self.reservoir.usable,
-            "outlet_pump": config.get(c.CONF_OUTLET_PUMP),
-            "outlet_power": config.get(c.CONF_OUTLET_POWER),
-            "outlet_flow": config.get(c.CONF_OUTLET_FLOW),
+            **_gauge_attributes(self.place),
+            "system_id": self.system.entry.entry_id,
+            "system_type": self.system.type,
+            "volume": self.place.volume,
+            "usable": self.place.usable,
         }

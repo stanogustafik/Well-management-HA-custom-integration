@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import logging
+
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 
 from .runtime import System, WellManagementConfigEntry
+
+_LOGGER = logging.getLogger(__name__)
 
 PLATFORMS = [
     Platform.BINARY_SENSOR,
@@ -13,6 +17,7 @@ PLATFORMS = [
     Platform.NUMBER,
     Platform.SELECT,
     Platform.SENSOR,
+    Platform.SWITCH,
     Platform.TIME,
 ]
 
@@ -27,6 +32,16 @@ async def async_setup_entry(
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_reload))
     system.async_start()
+    return True
+
+
+async def async_migrate_entry(
+    hass: HomeAssistant, entry: WellManagementConfigEntry
+) -> bool:
+    """Refuse entries of the first test version, which had another structure."""
+    if entry.version == 1:
+        _LOGGER.error("Remove Well Management 0.1 and add your water system again")
+        return False
     return True
 
 
@@ -47,4 +62,5 @@ async def async_remove_entry(
     hass: HomeAssistant, entry: WellManagementConfigEntry
 ) -> None:
     """Delete the stored data."""
-    await System(hass, entry).async_remove()
+    if entry.version > 1:
+        await System(hass, entry).async_remove()

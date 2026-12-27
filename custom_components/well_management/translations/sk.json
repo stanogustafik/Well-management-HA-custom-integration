@@ -2,58 +2,234 @@
   "config": {
     "step": {
       "user": {
-        "title": "Správa studne",
-        "description": "Nastaví integráciu. Potom pridajte najprv nádrž a až potom studňu."
-      }
-    },
-    "abort": {
-      "single_instance_allowed": "Integrácia je už nastavená. Studne a nádrže pridajte do existujúcej položky."
-    }
-  },
-  "config_subentries": {
-    "reservoir": {
-      "entry_type": "Nádrž",
-      "initiate_flow": {
-        "user": "Pridať nádrž",
-        "reconfigure": "Upraviť nádrž"
+        "title": "Zdroj vody",
+        "description": "Vyberte, ako váš systém vyzerá. Ďalšie kroky sa opýtajú len na to, čo potrebuje.",
+        "data": {
+          "name": "Názov",
+          "type": "Zdroj vody"
+        }
       },
-      "step": {
-        "user": {
-          "title": "Nádrž",
-          "data": {
-            "name": "Názov",
-            "volume": "Menovitý objem",
-            "fill_percent": "Využiteľná časť objemu",
-            "full_float": "Plavák plnej nádrže",
-            "full_state": "Stav, ktorý znamená plná",
-            "empty_float": "Plavák prázdnej nádrže",
-            "empty_state": "Stav, ktorý znamená prázdna",
-            "reservoir_level": "Plynulý senzor hladiny",
-            "full_at": "Plná od",
-            "empty_at": "Prázdna do",
-            "outlet_flow": "Prietok z nádrže",
-            "outlet_total": "Celkové množstvo vody z nádrže",
-            "outlet_pump": "Spínač výstupného čerpadla",
-            "outlet_power": "Príkon výstupného čerpadla"
+      "reconfigure": {
+        "title": "Čo chcete zmeniť?",
+        "menu_options": {
+          "change_well": "Studňa",
+          "change_reservoir": "Nádrž",
+          "change_outlet": "Čerpadlo za nádržou"
+        }
+      },
+      "well": {
+        "title": "Studňa",
+        "description": "Vyplňte, čo máte. Všetko sa dá neskôr zmeniť.",
+        "data": {
+          "diameter": "Priemer studne"
+        },
+        "data_description": {
+          "diameter": "Na výpočet litrov v studni. Pri vrte s obsypom nechajte prázdne, výsledok by bol nesprávny."
+        },
+        "sections": {
+          "gauge": {
+            "name": "Hladina vody",
+            "description": "Číselný snímač, plaváky alebo oboje. Ak máte oboje, plaváky sú poistka a na rozpory vás integrácia upozorní.",
+            "data": {
+              "level": "Číselný snímač hladiny",
+              "level_type": "Snímač meria",
+              "height": "Hĺbka alebo výška",
+              "low_float": "Spodný plavák",
+              "low_state": "Stav, ktorý znamená sucho",
+              "high_float": "Horný plavák",
+              "high_state": "Stav, ktorý znamená dosiahnutá hladina"
+            },
+            "data_description": {
+              "level": "V metroch, percentách alebo litroch.",
+              "level_type": "Len pre snímače, ktoré merajú dĺžku.",
+              "height": "Od dna po najvyššiu možnú hladinu. Potrebná pre snímač v percentách alebo merajúci od vrchu a pre nádrž meranú v metroch.",
+              "low_float": "Keď je suchý, čerpadlo sa vypne. V studni ho umiestnite na úroveň hladiny vypnutia alebo nižšie.",
+              "low_state": "Binárny senzor zobrazený ako „Problém“ je zapnutý, ako „OK“ vypnutý.",
+              "high_float": "Studňa: dosť vody na ďalšie čerpanie. Nádrž: plná.",
+              "high_state": "Binárny senzor zobrazený ako „Problém“ je zapnutý, ako „OK“ vypnutý."
+            }
           },
-          "data_description": {
-            "fill_percent": "Časť medzi plavákom prázdnej a plnej nádrže.",
-            "full_state": "Binárny senzor zobrazený ako „Problém“ je zapnutý, ako „OK“ vypnutý.",
-            "empty_state": "Binárny senzor zobrazený ako „Problém“ je zapnutý, ako „OK“ vypnutý.",
-            "reservoir_level": "Nahrádza plaváky. V percentách alebo v jednotke objemu.",
-            "full_at": "Len pre plynulý senzor.",
-            "empty_at": "Len pre plynulý senzor."
+          "pump": {
+            "name": "Čerpadlo",
+            "description": "Čo vaše čerpadlo nemá, nechajte prázdne.",
+            "data": {
+              "switch": "Spínač",
+              "dry_protected": "Má vlastnú ochranu proti chodu nasucho",
+              "self_stopping": "Zastaví sa samo",
+              "flow": "Prietok",
+              "total": "Celkové množstvo vody",
+              "power": "Príkon"
+            },
+            "data_description": {
+              "switch": "Bez spínača sa čerpadlo len sleduje.",
+              "dry_protected": "Chýbajúci prietok sa potom zobrazí, ale čerpadlo nezablokuje. Hladina vypnutia platí stále.",
+              "self_stopping": "Plavákovým ventilom, tlakovým spínačom alebo frekvenčným meničom. Stav „zapnuté bez prietoku“ je potom normálny.",
+              "total": "Na počítanie litrov má prednosť pred prietokom, lebo pokrýva aj reštarty."
+            }
           }
         }
       },
-      "error": {
-        "no_full_detection": "Vyberte plavák plnej nádrže alebo plynulý senzor hladiny.",
-        "empty_above_full": "Musí byť nižšie než hranica plnej nádrže."
+      "strategy": {
+        "title": "Hladina zapnutia",
+        "data": {
+          "strategy": "Ako sa má určiť hladina zapnutia?"
+        }
       },
-      "abort": {
-        "reconfigure_successful": "Zmeny sú uložené."
+      "levels": {
+        "title": "Kedy čerpať",
+        "description": "Tieto hodnoty môžete neskôr zmeniť aj z nástenky.",
+        "data": {
+          "start_level": "Hladina zapnutia",
+          "start_offset": "Zapnúť pod 24 h maximom o",
+          "stop_level": "Hladina vypnutia",
+          "min_spread": "Najmenší rozostup vypnutia a zapnutia",
+          "timed_run": "Čas čerpania",
+          "timed_rest": "Čas oddychu",
+          "float_rest": "Pauza po vyschnutí spodného plaváka",
+          "rest_start": "Začiatok oddychu",
+          "rest_end": "Koniec oddychu",
+          "economy_entity": "Podmienka pre šetrný režim"
+        },
+        "data_description": {
+          "stop_level": "Výška vodného stĺpca, pri ktorej sa čerpadlo vypne. Čerpadlo musí zostať bezpečne pod vodou.",
+          "min_spread": "Hladina zapnutia nebude nikdy bližšie k hladine vypnutia. V režime Maximum sa zapína práve tu.",
+          "float_rest": "Bez horného plaváka sa zotavenie studne dá odhadnúť len časom.",
+          "rest_start": "Čerpadlo je vypnuté, aby sa studňa zotavila. Rovnaké časy znamenajú bez oddychu.",
+          "economy_entity": "V šetrnom režime sa čerpadlo zapne, len keď je toto zapnuté, napríklad rozvrh alebo prebytok zo soláru."
+        },
+        "sections": {
+          "protection": {
+            "name": "Ochrany",
+            "description": "Predvolené hodnoty vyhovujú väčšine studní. Nenahrádza to hardvérovú ochranu proti chodu nasucho.",
+            "data": {
+              "start_delay": "Hladina musí byť nad prahom aspoň",
+              "min_off": "Najkratšia pauza",
+              "max_starts_per_hour": "Najviac zapnutí za hodinu",
+              "max_run": "Najdlhší chod",
+              "no_flow_delay": "Vypnúť bez prietoku po",
+              "level_stale": "Vypnúť bez hlásenia hladiny po",
+              "retries": "Počet pokusov pred zablokovaním",
+              "retry_wait": "Čakanie pred ďalším pokusom",
+              "full_stop_timeout": "Na zatvorenie ventilu čakať najviac",
+              "sensor_grace": "Výpadok senzora tolerovať",
+              "min_flow": "Za čerpanie považovať prietok od",
+              "min_power": "Za čerpanie považovať príkon od"
+            },
+            "data_description": {
+              "max_starts_per_hour": "0 znamená bez limitu.",
+              "max_run": "0 znamená bez limitu.",
+              "level_stale": "Kontroluje sa len počas čerpania. 0 kontrolu vypne.",
+              "full_stop_timeout": "Čerpadlo sa vypne hneď, ako prestane tiecť voda.",
+              "min_power": "Použije sa, ak nie je senzor prietoku."
+            }
+          }
+        }
+      },
+      "reservoir": {
+        "title": "Nádrž",
+        "data": {
+          "volume": "Menovitý objem",
+          "fill_percent": "Využiteľná časť objemu",
+          "unmetered_inflow": "Priteká aj dažďová alebo iná voda",
+          "full_at": "Plná od",
+          "empty_at": "Prázdna do"
+        },
+        "data_description": {
+          "fill_percent": "Časť medzi plavákom prázdnej a plnej nádrže.",
+          "unmetered_inflow": "Zásoba sa potom nedá počítať z prietokomerov.",
+          "full_at": "Len pre plynulý senzor.",
+          "empty_at": "Len pre plynulý senzor."
+        },
+        "sections": {
+          "gauge": {
+            "name": "Hladina vody",
+            "description": "Číselný snímač, plaváky alebo oboje. Ak máte oboje, plaváky sú poistka a na rozpory vás integrácia upozorní.",
+            "data": {
+              "level": "Číselný snímač hladiny",
+              "level_type": "Snímač meria",
+              "height": "Hĺbka alebo výška",
+              "low_float": "Spodný plavák",
+              "low_state": "Stav, ktorý znamená sucho",
+              "high_float": "Horný plavák",
+              "high_state": "Stav, ktorý znamená dosiahnutá hladina"
+            },
+            "data_description": {
+              "level": "V metroch, percentách alebo litroch.",
+              "level_type": "Len pre snímače, ktoré merajú dĺžku.",
+              "height": "Od dna po najvyššiu možnú hladinu. Potrebná pre snímač v percentách alebo merajúci od vrchu a pre nádrž meranú v metroch.",
+              "low_float": "Keď je suchý, čerpadlo sa vypne. V studni ho umiestnite na úroveň hladiny vypnutia alebo nižšie.",
+              "low_state": "Binárny senzor zobrazený ako „Problém“ je zapnutý, ako „OK“ vypnutý.",
+              "high_float": "Studňa: dosť vody na ďalšie čerpanie. Nádrž: plná.",
+              "high_state": "Binárny senzor zobrazený ako „Problém“ je zapnutý, ako „OK“ vypnutý."
+            }
+          }
+        }
+      },
+      "outlet": {
+        "title": "Čerpadlo za nádržou",
+        "description": "Čerpadlo, ktoré tlačí vodu do záhrady. Všetky polia sú nepovinné.",
+        "sections": {
+          "pump": {
+            "name": "Čerpadlo",
+            "description": "Čo vaše čerpadlo nemá, nechajte prázdne.",
+            "data": {
+              "switch": "Spínač",
+              "dry_protected": "Má vlastnú ochranu proti chodu nasucho",
+              "self_stopping": "Zastaví sa samo",
+              "flow": "Prietok",
+              "total": "Celkové množstvo vody",
+              "power": "Príkon"
+            },
+            "data_description": {
+              "switch": "Bez spínača sa čerpadlo len sleduje.",
+              "dry_protected": "Chýbajúci prietok sa potom zobrazí, ale čerpadlo nezablokuje. Hladina vypnutia platí stále.",
+              "self_stopping": "Plavákovým ventilom, tlakovým spínačom alebo frekvenčným meničom. Stav „zapnuté bez prietoku“ je potom normálny.",
+              "total": "Na počítanie litrov má prednosť pred prietokom, lebo pokrýva aj reštarty."
+            }
+          },
+          "protection": {
+            "name": "Ochrany",
+            "description": "Predvolené hodnoty vyhovujú väčšine studní. Nenahrádza to hardvérovú ochranu proti chodu nasucho.",
+            "data": {
+              "start_delay": "Hladina musí byť nad prahom aspoň",
+              "min_off": "Najkratšia pauza",
+              "max_starts_per_hour": "Najviac zapnutí za hodinu",
+              "max_run": "Najdlhší chod",
+              "no_flow_delay": "Vypnúť bez prietoku po",
+              "level_stale": "Vypnúť bez hlásenia hladiny po",
+              "retries": "Počet pokusov pred zablokovaním",
+              "retry_wait": "Čakanie pred ďalším pokusom",
+              "sensor_grace": "Výpadok senzora tolerovať",
+              "min_flow": "Za čerpanie považovať prietok od",
+              "min_power": "Za čerpanie považovať príkon od"
+            },
+            "data_description": {
+              "max_starts_per_hour": "0 znamená bez limitu.",
+              "max_run": "0 znamená bez limitu.",
+              "level_stale": "Kontroluje sa len počas čerpania. 0 kontrolu vypne.",
+              "min_power": "Použije sa, ak nie je senzor prietoku."
+            }
+          }
+        }
       }
     },
+    "error": {
+      "nothing_chosen": "Vyberte aspoň jeden snímač alebo spínač.",
+      "low_required": "Samotný horný plavák čerpadlo neochráni. Pridajte spodný plavák alebo číselný snímač.",
+      "height_required": "Zadajte hĺbku alebo výšku, pre tento snímač je potrebná.",
+      "diameter_required": "Zadajte priemer studne, pre snímač v litroch je potrebný.",
+      "unknown_unit": "Jednotka snímača hladiny nie je podporovaná. Použite dĺžku, percentá alebo objem.",
+      "stop_level_zero": "Hladina vypnutia musí byť nad nulou, inak by čerpadlo mohlo bežať nasucho.",
+      "start_too_low": "Musí byť aspoň hladina vypnutia plus najmenší rozostup.",
+      "no_gauge": "Vyberte aspoň jeden snímač hladiny alebo plavák.",
+      "no_full_detection": "Čerpadlo studne potrebuje vedieť, kedy je nádrž plná. Pridajte horný plavák alebo číselný snímač.",
+      "empty_above_full": "„Prázdna do“ musí byť o viac než 10 percentuálnych bodov nižšie než „Plná od“."
+    },
+    "abort": {
+      "reconfigure_successful": "Zmeny sú uložené."
+    }
+  },
+  "config_subentries": {
     "well": {
       "entry_type": "Studňa",
       "initiate_flow": {
@@ -61,29 +237,90 @@
         "reconfigure": "Upraviť studňu"
       },
       "step": {
-        "user": {
-          "title": "Čerpadlo a senzory",
+        "well": {
+          "title": "Studňa",
+          "description": "Vyplňte, čo máte. Všetko sa dá neskôr zmeniť.",
           "data": {
             "name": "Názov",
-            "reservoir": "Plní nádrž",
-            "pump": "Spínač čerpadla",
-            "strategy": "Stratégia",
-            "level": "Senzor hladiny",
-            "level_type": "Senzor hladiny meria",
-            "well_depth": "Hĺbka studne",
-            "flow": "Prietok zo studne",
-            "total": "Celkové množstvo vody zo studne",
-            "power": "Príkon čerpadla",
+            "diameter": "Priemer studne"
+          },
+          "data_description": {
+            "diameter": "Na výpočet litrov v studni. Pri vrte s obsypom nechajte prázdne, výsledok by bol nesprávny."
+          },
+          "sections": {
+            "gauge": {
+              "name": "Hladina vody",
+              "description": "Číselný snímač, plaváky alebo oboje. Ak máte oboje, plaváky sú poistka a na rozpory vás integrácia upozorní.",
+              "data": {
+                "level": "Číselný snímač hladiny",
+                "level_type": "Snímač meria",
+                "height": "Hĺbka alebo výška",
+                "low_float": "Spodný plavák",
+                "low_state": "Stav, ktorý znamená sucho",
+                "high_float": "Horný plavák",
+                "high_state": "Stav, ktorý znamená dosiahnutá hladina"
+              },
+              "data_description": {
+                "level": "V metroch, percentách alebo litroch.",
+                "level_type": "Len pre snímače, ktoré merajú dĺžku.",
+                "height": "Od dna po najvyššiu možnú hladinu. Potrebná pre snímač v percentách alebo merajúci od vrchu a pre nádrž meranú v metroch.",
+                "low_float": "Keď je suchý, čerpadlo sa vypne. V studni ho umiestnite na úroveň hladiny vypnutia alebo nižšie.",
+                "low_state": "Binárny senzor zobrazený ako „Problém“ je zapnutý, ako „OK“ vypnutý.",
+                "high_float": "Studňa: dosť vody na ďalšie čerpanie. Nádrž: plná.",
+                "high_state": "Binárny senzor zobrazený ako „Problém“ je zapnutý, ako „OK“ vypnutý."
+              }
+            },
+            "pump": {
+              "name": "Čerpadlo",
+              "description": "Čo vaše čerpadlo nemá, nechajte prázdne.",
+              "data": {
+                "switch": "Spínač",
+                "dry_protected": "Má vlastnú ochranu proti chodu nasucho",
+                "self_stopping": "Zastaví sa samo",
+                "flow": "Prietok",
+                "total": "Celkové množstvo vody",
+                "power": "Príkon"
+              },
+              "data_description": {
+                "switch": "Bez spínača sa čerpadlo len sleduje.",
+                "dry_protected": "Chýbajúci prietok sa potom zobrazí, ale čerpadlo nezablokuje. Hladina vypnutia platí stále.",
+                "self_stopping": "Plavákovým ventilom, tlakovým spínačom alebo frekvenčným meničom. Stav „zapnuté bez prietoku“ je potom normálny.",
+                "total": "Na počítanie litrov má prednosť pred prietokom, lebo pokrýva aj reštarty."
+              }
+            }
+          }
+        },
+        "strategy": {
+          "title": "Hladina zapnutia",
+          "data": {
+            "strategy": "Ako sa má určiť hladina zapnutia?"
+          }
+        },
+        "levels": {
+          "title": "Kedy čerpať",
+          "description": "Tieto hodnoty môžete neskôr zmeniť aj z nástenky.",
+          "data": {
+            "start_level": "Hladina zapnutia",
+            "start_offset": "Zapnúť pod 24 h maximom o",
+            "stop_level": "Hladina vypnutia",
+            "min_spread": "Najmenší rozostup vypnutia a zapnutia",
+            "timed_run": "Čas čerpania",
+            "timed_rest": "Čas oddychu",
+            "float_rest": "Pauza po vyschnutí spodného plaváka",
+            "rest_start": "Začiatok oddychu",
+            "rest_end": "Koniec oddychu",
             "economy_entity": "Podmienka pre šetrný režim"
           },
           "data_description": {
-            "level_type": "Vyberte výšku vodného stĺpca alebo vzdialenosť od vrchu studne po hladinu.",
-            "well_depth": "Potrebná, len ak senzor meria od vrchu.",
-            "total": "Na počítanie litrov má prednosť pred prietokom, lebo pokrýva aj reštarty.",
+            "stop_level": "Výška vodného stĺpca, pri ktorej sa čerpadlo vypne. Čerpadlo musí zostať bezpečne pod vodou.",
+            "min_spread": "Hladina zapnutia nebude nikdy bližšie k hladine vypnutia. V režime Maximum sa zapína práve tu.",
+            "float_rest": "Bez horného plaváka sa zotavenie studne dá odhadnúť len časom.",
+            "rest_start": "Čerpadlo je vypnuté, aby sa studňa zotavila. Rovnaké časy znamenajú bez oddychu.",
             "economy_entity": "V šetrnom režime sa čerpadlo zapne, len keď je toto zapnuté, napríklad rozvrh alebo prebytok zo soláru."
           },
           "sections": {
             "protection": {
+              "name": "Ochrany",
               "description": "Predvolené hodnoty vyhovujú väčšine studní. Nenahrádza to hardvérovú ochranu proti chodu nasucho.",
               "data": {
                 "start_delay": "Hladina musí byť nad prahom aspoň",
@@ -105,61 +342,50 @@
                 "level_stale": "Kontroluje sa len počas čerpania. 0 kontrolu vypne.",
                 "full_stop_timeout": "Čerpadlo sa vypne hneď, ako prestane tiecť voda.",
                 "min_power": "Použije sa, ak nie je senzor prietoku."
-              },
-              "name": "Ochrany"
+              }
             }
-          }
-        },
-        "levels": {
-          "title": "Kedy čerpať",
-          "description": "Tieto hodnoty môžete neskôr zmeniť aj z nástenky.",
-          "data": {
-            "start_level": "Hladina zapnutia",
-            "start_offset": "Zapnúť pod 24 h maximom o",
-            "stop_level": "Hladina vypnutia",
-            "min_spread": "Najmenší rozostup vypnutia a zapnutia",
-            "timed_run": "Čas čerpania",
-            "timed_rest": "Čas oddychu",
-            "rest_start": "Začiatok oddychu",
-            "rest_end": "Koniec oddychu"
-          },
-          "data_description": {
-            "stop_level": "Výška vodného stĺpca, pri ktorej sa čerpadlo vypne. Čerpadlo musí zostať bezpečne pod vodou.",
-            "min_spread": "Hladina zapnutia nebude nikdy bližšie k hladine vypnutia. V režime Maximum sa zapína práve tu.",
-            "rest_start": "Čerpadlo je vypnuté, aby sa studňa zotavila. Rovnaké časy znamenajú bez oddychu."
           }
         }
       },
       "error": {
-        "level_required": "Táto stratégia potrebuje senzor hladiny.",
-        "depth_required": "Zadajte hĺbku studne.",
+        "nothing_chosen": "Vyberte aspoň jeden snímač alebo spínač.",
+        "low_required": "Samotný horný plavák čerpadlo neochráni. Pridajte spodný plavák alebo číselný snímač.",
+        "height_required": "Zadajte hĺbku alebo výšku, pre tento snímač je potrebná.",
+        "diameter_required": "Zadajte priemer studne, pre snímač v litroch je potrebný.",
+        "unknown_unit": "Jednotka snímača hladiny nie je podporovaná. Použite dĺžku, percentá alebo objem.",
         "stop_level_zero": "Hladina vypnutia musí byť nad nulou, inak by čerpadlo mohlo bežať nasucho.",
         "start_too_low": "Musí byť aspoň hladina vypnutia plus najmenší rozostup."
       },
       "abort": {
         "reconfigure_successful": "Zmeny sú uložené.",
-        "no_reservoir": "Najprv pridajte nádrž."
+        "no_full_detection": "Čerpadlo studne potrebuje vedieť, kedy je nádrž plná. Pridajte horný plavák alebo číselný snímač."
       }
     }
   },
   "selector": {
-    "float_state": {
+    "system_type": {
       "options": {
-        "on": "Zapnuté (Problém)",
-        "off": "Vypnuté (OK)"
+        "well": "Studňa, ktorá je sama zásobárňou: čerpadlo berie vodu priamo z nej",
+        "well_reservoir": "Studňa s nádržou: čerpadlo plní nádrž zo studne",
+        "rain": "Nádrž na dažďovú vodu"
       }
     },
     "strategy": {
       "options": {
-        "adaptive": "Prispôsobivá, pre slabé alebo sezónne studne",
-        "fixed": "Pevné hladiny, pre silné studne",
-        "timed": "Časová, bez senzora hladiny"
+        "adaptive": "Podľa 24 h maxima, pre slabé alebo sezónne studne",
+        "fixed": "Pevná hladina, pre silné studne"
       }
     },
     "level_type": {
       "options": {
         "column": "Výšku vodného stĺpca",
         "from_top": "Vzdialenosť od vrchu"
+      }
+    },
+    "float_state": {
+      "options": {
+        "on": "Zapnuté (Problém)",
+        "off": "Vypnuté (OK)"
       }
     }
   },
@@ -172,11 +398,9 @@
           "switch_unavailable": "Spínač čerpadla nedostupný",
           "fault": "Zablokované po poruche",
           "sensor_unavailable": "Senzor nedostupný",
-          "float_conflict": "Plaváky si odporujú",
           "level_low": "Nízka hladina",
           "rest_period": "Oddych studne",
           "reservoir_full": "Nádrž je plná",
-          "no_reservoir": "Bez nádrže",
           "pumping": "Čerpá",
           "max_run": "Dosiahnutý najdlhší chod",
           "timed_rest": "Oddychuje",
@@ -187,7 +411,10 @@
           "well_too_low": "Studňa sa nezotavila",
           "well_recovering": "Čaká na hladinu",
           "confirming_level": "Overuje hladinu",
-          "starting": "Zapína sa"
+          "starting": "Zapína sa",
+          "no_flow": "Zapnuté, ale voda netečie",
+          "ready": "Voda je k dispozícii",
+          "sensor_conflict": "Snímače si odporujú"
         }
       },
       "max_level": {
@@ -205,7 +432,7 @@
           "full": "Plná",
           "partial": "Čiastočne plná",
           "empty": "Prázdna",
-          "conflict": "Plaváky si odporujú",
+          "conflict": "Snímače si odporujú",
           "unknown": "Neznámy"
         }
       },
@@ -217,6 +444,35 @@
       },
       "outflow": {
         "name": "Odber"
+      },
+      "outlet_status": {
+        "name": "Stav výstupného čerpadla",
+        "state": {
+          "disabled": "Riadenie je vypnuté",
+          "switch_unavailable": "Spínač čerpadla nedostupný",
+          "fault": "Zablokované po poruche",
+          "sensor_unavailable": "Senzor nedostupný",
+          "level_low": "Nízka hladina",
+          "rest_period": "Oddych studne",
+          "reservoir_full": "Nádrž je plná",
+          "pumping": "Čerpá",
+          "max_run": "Dosiahnutý najdlhší chod",
+          "timed_rest": "Oddychuje",
+          "retry_wait": "Čaká na ďalší pokus",
+          "min_off": "Pauza medzi zapnutiami",
+          "start_limit": "Priveľa zapnutí",
+          "economy_wait": "Šetrí",
+          "well_too_low": "Studňa sa nezotavila",
+          "well_recovering": "Čaká na hladinu",
+          "confirming_level": "Overuje hladinu",
+          "starting": "Zapína sa",
+          "no_flow": "Zapnuté, ale voda netečie",
+          "ready": "Voda je k dispozícii",
+          "sensor_conflict": "Snímače si odporujú"
+        }
+      },
+      "outlet_water_today": {
+        "name": "Odobratá voda dnes"
       }
     },
     "binary_sensor": {
@@ -228,6 +484,9 @@
       },
       "filling": {
         "name": "Plní sa"
+      },
+      "outlet_pumping": {
+        "name": "Výstupné čerpadlo beží"
       }
     },
     "select": {
@@ -245,6 +504,14 @@
           "economy": "Šetrný",
           "normal": "Bežný",
           "maximum": "Maximum"
+        }
+      },
+      "outlet_control": {
+        "name": "Riadenie výstupného čerpadla",
+        "state": {
+          "off": "Vypnuté",
+          "monitor": "Len sleduje",
+          "active": "Riadi"
         }
       }
     },
@@ -276,26 +543,83 @@
     "button": {
       "reset_fault": {
         "name": "Zrušiť poruchu"
+      },
+      "outlet_reset_fault": {
+        "name": "Zrušiť poruchu výstupného čerpadla"
+      }
+    },
+    "switch": {
+      "ignore_level": {
+        "name": "Ignorovať číselný snímač"
+      },
+      "ignore_low": {
+        "name": "Ignorovať spodný plavák"
+      },
+      "ignore_high": {
+        "name": "Ignorovať horný plavák"
       }
     }
   },
   "exceptions": {
     "stop_level_zero": {
       "message": "Hladina vypnutia musí byť nad nulou, inak by čerpadlo mohlo bežať nasucho."
+    },
+    "last_sensor": {
+      "message": "Tento snímač sa nedá ignorovať, lebo čerpadlo by už nič nechránilo."
     }
   },
   "issues": {
     "fault_no_flow": {
-      "title": "{well}: netečie voda",
+      "title": "{name}: netečie voda",
       "description": "Čerpadlo sa niekoľkokrát zaplo, ale voda netiekla. Zostáva vypnuté. Skontrolujte studňu, čerpadlo a prietokomer a potom stlačte „Zrušiť poruchu“."
     },
     "fault_level_stale": {
-      "title": "{well}: senzor hladiny prestal hlásiť",
+      "title": "{name}: senzor hladiny prestal hlásiť",
       "description": "Senzor hladiny počas čerpania opakovane nič neposlal. Čerpadlo zostáva vypnuté. Skontrolujte senzor a potom stlačte „Zrušiť poruchu“."
     },
     "fault_stop_failed": {
-      "title": "{well}: čerpadlo sa nevypína",
+      "title": "{name}: čerpadlo sa nevypína",
       "description": "Čerpadlo dostalo povel na vypnutie, ale voda stále tečie alebo je spínač stále zapnutý. Odpojte čerpadlo ručne, skontrolujte spínač a potom stlačte „Zrušiť poruchu“."
+    },
+    "conflict_well_level": {
+      "title": "{name}: podozrivý je číselný snímač",
+      "description": "Podozrivý je číselný snímač: nesedí s ostatnými snímačmi alebo s nameranou vodou. Zatiaľ platí bezpečnejší údaj. Skontrolujte ho. Kým ho neopravíte, môžete zapnúť „Ignorovať číselný snímač“."
+    },
+    "conflict_well_low": {
+      "title": "{name}: podozrivý je spodný plavák",
+      "description": "Podozrivý je spodný plavák: nesedí s ostatnými snímačmi alebo s nameranou vodou. Zatiaľ platí bezpečnejší údaj. Skontrolujte ho. Kým ho neopravíte, môžete zapnúť „Ignorovať spodný plavák“."
+    },
+    "conflict_well_high": {
+      "title": "{name}: podozrivý je horný plavák",
+      "description": "Podozrivý je horný plavák: nesedí s ostatnými snímačmi alebo s nameranou vodou. Zatiaľ platí bezpečnejší údaj. Skontrolujte ho. Kým ho neopravíte, môžete zapnúť „Ignorovať horný plavák“."
+    },
+    "conflict_well_unknown": {
+      "title": "{name}: snímače hladiny si odporujú",
+      "description": "Aspoň jeden z nich je chybný, ale nedá sa určiť ktorý. Zatiaľ platí bezpečnejší údaj. Skontrolujte ich. Ak viete, ktorý je pokazený, môžete ho vyradiť prepínačom „Ignorovať“."
+    },
+    "conflict_reservoir_level": {
+      "title": "{name}: podozrivý je číselný snímač",
+      "description": "Podozrivý je číselný snímač: nesedí s ostatnými snímačmi alebo s nameranou vodou. Zatiaľ platí bezpečnejší údaj. Skontrolujte ho. Kým ho neopravíte, môžete zapnúť „Ignorovať číselný snímač“."
+    },
+    "conflict_reservoir_low": {
+      "title": "{name}: podozrivý je spodný plavák",
+      "description": "Podozrivý je spodný plavák: nesedí s ostatnými snímačmi alebo s nameranou vodou. Zatiaľ platí bezpečnejší údaj. Skontrolujte ho. Kým ho neopravíte, môžete zapnúť „Ignorovať spodný plavák“."
+    },
+    "conflict_reservoir_high": {
+      "title": "{name}: podozrivý je horný plavák",
+      "description": "Podozrivý je horný plavák: nesedí s ostatnými snímačmi alebo s nameranou vodou. Zatiaľ platí bezpečnejší údaj. Skontrolujte ho. Kým ho neopravíte, môžete zapnúť „Ignorovať horný plavák“."
+    },
+    "conflict_reservoir_unknown": {
+      "title": "{name}: snímače hladiny si odporujú",
+      "description": "Aspoň jeden z nich je chybný, ale nedá sa určiť ktorý. Zatiaľ platí bezpečnejší údaj. Skontrolujte ich. Ak viete, ktorý je pokazený, môžete ho vyradiť prepínačom „Ignorovať“."
+    }
+  },
+  "device": {
+    "well": {
+      "name": "{name} – studňa"
+    },
+    "reservoir": {
+      "name": "{name} – nádrž"
     }
   }
 }

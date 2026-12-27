@@ -5,45 +5,52 @@ from __future__ import annotations
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity import Entity
 
-from .const import DOMAIN
-from .runtime import Reservoir, System, Well
+from .const import DOMAIN, PART_OUTLET, PART_WELL, SystemType
+from .runtime import Place, Pump, System
 
 
-class SystemEntity(Entity):
-    """An entity that follows the evaluations of the system."""
+class PlaceEntity(Entity):
+    """An entity of a well or a reservoir that follows the evaluations."""
 
     _attr_has_entity_name = True
     _attr_should_poll = False
 
-    def __init__(self, system: System, part: Well | Reservoir, key: str) -> None:
+    def __init__(self, system: System, place: Place, key: str) -> None:
         """Set up the entity."""
         self.system = system
+        self.place = place
+        entry = system.entry
         self._attr_translation_key = key
-        self._attr_unique_id = f"{part.subentry.subentry_id}_{key}"
+        self._attr_unique_id = f"{entry.entry_id}_{place.key}_{key}"
         self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, part.subentry.subentry_id)},
-            name=part.subentry.title,
+            identifiers={(DOMAIN, f"{entry.entry_id}_{place.key}")},
             entry_type=DeviceEntryType.SERVICE,
         )
+        if system.type is SystemType.WELL_RESERVOIR and (
+            place.key not in entry.subentries
+        ):
+            # Two devices share the name of the system.
+            self._attr_device_info["translation_key"] = place.kind
+            self._attr_device_info["translation_placeholders"] = {"name": entry.title}
+        else:
+            self._attr_device_info["name"] = system.name(place)
 
     async def async_added_to_hass(self) -> None:
         """Follow the system."""
         self.async_on_remove(self.system.async_add_listener(self.async_write_ha_state))
 
 
-class WellEntity(SystemEntity):
-    """An entity of a well."""
+class PumpEntity(PlaceEntity):
+    """An entity of a pump. It belongs to the place the pump takes water from."""
 
-    def __init__(self, system: System, well: Well, key: str) -> None:
+    def __init__(self, system: System, pump: Pump, key: str) -> None:
         """Set up the entity."""
-        super().__init__(system, well, key)
-        self.well = well
+        prefix = "" if pump.place.kind == PART_WELL else f"{PART_OUTLET}_"
+        super().__init__(system, pump.place, f"{prefix}{key}")
+        self.pump = pump
+        self.setting = key
 
 
-class ReservoirEntity(SystemEntity):
-    """An entity of a reservoir."""
-
-    def __init__(self, system: System, reservoir: Reservoir, key: str) -> None:
-        """Set up the entity."""
-        super().__init__(system, reservoir, key)
-        self.reservoir = reservoir
+def subentry_of(system: System, place: Place) -> str | None:
+    """Return the subentry that a place was added with."""
+    return place.key if place.key in system.entry.subentries else None
