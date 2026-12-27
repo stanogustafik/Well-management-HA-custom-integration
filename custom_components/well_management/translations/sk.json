@@ -18,17 +18,19 @@
         }
       },
       "well": {
-        "title": "Studňa",
-        "description": "Vyplňte, čo máte. Všetko sa dá neskôr zmeniť.",
+        "title": "Studňa{step}",
+        "description": "Studňa alebo vrt a čerpadlo v nich. Vyplňte, čo máte. Všetko sa dá neskôr zmeniť.",
         "data": {
+          "name": "Názov studne",
           "diameter": "Priemer studne"
         },
         "data_description": {
+          "name": "Nepovinný, napríklad „Vrt“. Bez neho sa studňa pomenuje podľa systému.",
           "diameter": "Na výpočet litrov v studni. Pri vrte s obsypom nechajte prázdne, výsledok by bol nesprávny."
         },
         "sections": {
           "gauge": {
-            "name": "Hladina vody",
+            "name": "Hladina vody v studni",
             "description": "Číselný snímač, plaváky alebo oboje. Ak máte oboje, plaváky sú poistka a na rozpory vás integrácia upozorní.",
             "data": {
               "level": "Číselný snímač hladiny",
@@ -42,15 +44,15 @@
             "data_description": {
               "level": "V metroch, percentách alebo litroch.",
               "level_type": "Len pre snímače, ktoré merajú dĺžku.",
-              "height": "Od dna po najvyššiu možnú hladinu. Potrebná pre snímač v percentách alebo merajúci od vrchu a pre nádrž meranú v metroch.",
-              "low_float": "Keď je suchý, čerpadlo sa vypne. V studni ho umiestnite na úroveň hladiny vypnutia alebo nižšie.",
+              "height": "Od dna po najvyššiu možnú hladinu. Potrebná pre snímač v percentách alebo merajúci od vrchu.",
+              "low_float": "Keď je suchý, čerpadlo sa vypne. Umiestnite ho na úroveň hladiny vypnutia alebo nižšie.",
               "low_state": "Binárny senzor zobrazený ako „Problém“ je zapnutý, ako „OK“ vypnutý.",
-              "high_float": "Studňa: dosť vody na ďalšie čerpanie. Nádrž: plná.",
+              "high_float": "V studni je dosť vody na ďalšie čerpanie.",
               "high_state": "Binárny senzor zobrazený ako „Problém“ je zapnutý, ako „OK“ vypnutý."
             }
           },
           "pump": {
-            "name": "Čerpadlo",
+            "name": "Čerpadlo v studni",
             "description": "Čo vaše čerpadlo nemá, nechajte prázdne.",
             "data": {
               "switch": "Spínač",
@@ -70,13 +72,13 @@
         }
       },
       "strategy": {
-        "title": "Hladina zapnutia",
+        "title": "Hladina zapnutia{step}",
         "data": {
           "strategy": "Ako sa má určiť hladina zapnutia?"
         }
       },
       "levels": {
-        "title": "Kedy čerpať",
+        "title": "Kedy čerpať{step}",
         "description": "Tieto hodnoty môžete neskôr zmeniť aj z nástenky.",
         "data": {
           "start_level": "Hladina zapnutia",
@@ -126,7 +128,7 @@
         }
       },
       "reservoir": {
-        "title": "Nádrž",
+        "title": "Nádrž{step}",
         "data": {
           "volume": "Menovitý objem",
           "fill_percent": "Využiteľná časť objemu",
@@ -142,7 +144,7 @@
         },
         "sections": {
           "gauge": {
-            "name": "Hladina vody",
+            "name": "Hladina vody v nádrži",
             "description": "Číselný snímač, plaváky alebo oboje. Ak máte oboje, plaváky sú poistka a na rozpory vás integrácia upozorní.",
             "data": {
               "level": "Číselný snímač hladiny",
@@ -151,26 +153,27 @@
               "low_float": "Spodný plavák",
               "low_state": "Stav, ktorý znamená sucho",
               "high_float": "Horný plavák",
-              "high_state": "Stav, ktorý znamená dosiahnutá hladina"
+              "high_state": "Stav, ktorý znamená plnú nádrž"
             },
             "data_description": {
               "level": "V metroch, percentách alebo litroch.",
               "level_type": "Len pre snímače, ktoré merajú dĺžku.",
-              "height": "Od dna po najvyššiu možnú hladinu. Potrebná pre snímač v percentách alebo merajúci od vrchu a pre nádrž meranú v metroch.",
-              "low_float": "Keď je suchý, čerpadlo sa vypne. V studni ho umiestnite na úroveň hladiny vypnutia alebo nižšie.",
+              "height": "Od dna po vrch nádrže. Potrebná pre snímače, ktoré merajú dĺžku.",
+              "low_float": "Keď je suchý, čerpadlo za nádržou sa vypne.",
               "low_state": "Binárny senzor zobrazený ako „Problém“ je zapnutý, ako „OK“ vypnutý.",
-              "high_float": "Studňa: dosť vody na ďalšie čerpanie. Nádrž: plná.",
+              "high_float": "Nádrž je plná.",
               "high_state": "Binárny senzor zobrazený ako „Problém“ je zapnutý, ako „OK“ vypnutý."
             }
           }
-        }
+        },
+        "description": "Nádrž, ktorú plní studňa alebo do ktorej steká dážď."
       },
       "outlet": {
-        "title": "Čerpadlo za nádržou",
+        "title": "Čerpadlo za nádržou{step}",
         "description": "Čerpadlo, ktoré tlačí vodu do záhrady. Všetky polia sú nepovinné.",
         "sections": {
           "pump": {
-            "name": "Čerpadlo",
+            "name": "Čerpadlo za nádržou",
             "description": "Čo vaše čerpadlo nemá, nechajte prázdne.",
             "data": {
               "switch": "Spínač",
@@ -242,9 +245,9 @@
       "step": {
         "well": {
           "title": "Studňa",
-          "description": "Vyplňte, čo máte. Všetko sa dá neskôr zmeniť.",
+          "description": "Studňa alebo vrt a čerpadlo v nich. Vyplňte, čo máte. Všetko sa dá neskôr zmeniť.",
           "data": {
-            "name": "Názov",
+            "name": "Názov studne",
             "diameter": "Priemer studne"
           },
           "data_description": {
@@ -252,7 +255,7 @@
           },
           "sections": {
             "gauge": {
-              "name": "Hladina vody",
+              "name": "Hladina vody v studni",
               "description": "Číselný snímač, plaváky alebo oboje. Ak máte oboje, plaváky sú poistka a na rozpory vás integrácia upozorní.",
               "data": {
                 "level": "Číselný snímač hladiny",
@@ -266,15 +269,15 @@
               "data_description": {
                 "level": "V metroch, percentách alebo litroch.",
                 "level_type": "Len pre snímače, ktoré merajú dĺžku.",
-                "height": "Od dna po najvyššiu možnú hladinu. Potrebná pre snímač v percentách alebo merajúci od vrchu a pre nádrž meranú v metroch.",
-                "low_float": "Keď je suchý, čerpadlo sa vypne. V studni ho umiestnite na úroveň hladiny vypnutia alebo nižšie.",
+                "height": "Od dna po najvyššiu možnú hladinu. Potrebná pre snímač v percentách alebo merajúci od vrchu.",
+                "low_float": "Keď je suchý, čerpadlo sa vypne. Umiestnite ho na úroveň hladiny vypnutia alebo nižšie.",
                 "low_state": "Binárny senzor zobrazený ako „Problém“ je zapnutý, ako „OK“ vypnutý.",
-                "high_float": "Studňa: dosť vody na ďalšie čerpanie. Nádrž: plná.",
+                "high_float": "V studni je dosť vody na ďalšie čerpanie.",
                 "high_state": "Binárny senzor zobrazený ako „Problém“ je zapnutý, ako „OK“ vypnutý."
               }
             },
             "pump": {
-              "name": "Čerpadlo",
+              "name": "Čerpadlo v studni",
               "description": "Čo vaše čerpadlo nemá, nechajte prázdne.",
               "data": {
                 "switch": "Spínač",

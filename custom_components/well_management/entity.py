@@ -27,7 +27,7 @@ class PlaceEntity(Entity):
             entry_type=DeviceEntryType.SERVICE,
         )
         if system.type is SystemType.WELL_RESERVOIR and (
-            place.key not in entry.subentries
+            system.name(place) == entry.title
         ):
             # Two devices share the name of the system.
             self._attr_device_info["translation_key"] = place.kind

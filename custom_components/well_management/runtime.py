@@ -13,6 +13,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (
     ATTR_ENTITY_ID,
     ATTR_UNIT_OF_MEASUREMENT,
+    CONF_NAME,
     EVENT_HOMEASSISTANT_STOP,
     PERCENTAGE,
     STATE_OFF,
@@ -634,7 +635,7 @@ class System:
         """Return a name for messages."""
         if place.kind == c.PART_WELL and place.key in self.entry.subentries:
             return self.entry.subentries[place.key].title
-        return self.entry.title
+        return place.config.get(CONF_NAME) or self.entry.title
 
     async def async_load(self) -> None:
         """Create the parts from the configuration."""

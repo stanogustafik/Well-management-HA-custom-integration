@@ -18,17 +18,19 @@
         }
       },
       "well": {
-        "title": "Well",
-        "description": "Fill in what you have. Everything can be changed later.",
+        "title": "Well{step}",
+        "description": "The well and the pump in it. Fill in what you have. Everything can be changed later.",
         "data": {
+          "name": "Name of the well",
           "diameter": "Well diameter"
         },
         "data_description": {
+          "name": "Optional, for example \"Borehole\". Without it, the well is named after the system.",
           "diameter": "For litres in the well. Leave it empty for a bored well with gravel, where the result would be wrong."
         },
         "sections": {
           "gauge": {
-            "name": "Water level",
+            "name": "Water level in the well",
             "description": "A numeric sensor, floats, or both. With both, the floats are a backup and contradictions are reported.",
             "data": {
               "level": "Numeric level sensor",
@@ -42,15 +44,15 @@
             "data_description": {
               "level": "In metres, percent or litres.",
               "level_type": "Only for sensors that measure a length.",
-              "height": "From the bottom to the highest possible level. Needed for sensors in percent or measuring from the top, and for a reservoir measured in metres.",
-              "low_float": "The pump stops when it is dry. In a well, mount it at or below the stop level.",
+              "height": "From the bottom to the highest possible water level. Needed for sensors in percent or measuring from the top.",
+              "low_float": "The pump stops when it is dry. Mount it at or below the stop level.",
               "low_state": "Binary sensors shown as \"Problem\" are on, those shown as \"OK\" are off.",
-              "high_float": "Well: enough water to pump again. Reservoir: full.",
+              "high_float": "There is enough water to pump again.",
               "high_state": "Binary sensors shown as \"Problem\" are on, those shown as \"OK\" are off."
             }
           },
           "pump": {
-            "name": "Pump",
+            "name": "Well pump",
             "description": "Leave out what your pump does not have.",
             "data": {
               "switch": "Switch",
@@ -70,13 +72,13 @@
         }
       },
       "strategy": {
-        "title": "Start level",
+        "title": "Start level{step}",
         "data": {
           "strategy": "How should the start level be found?"
         }
       },
       "levels": {
-        "title": "When to pump",
+        "title": "When to pump{step}",
         "description": "You can change these values later, also from the dashboard.",
         "data": {
           "start_level": "Start level",
@@ -126,7 +128,7 @@
         }
       },
       "reservoir": {
-        "title": "Reservoir",
+        "title": "Reservoir{step}",
         "data": {
           "volume": "Nominal volume",
           "fill_percent": "Usable part of the volume",
@@ -142,7 +144,7 @@
         },
         "sections": {
           "gauge": {
-            "name": "Water level",
+            "name": "Water level in the reservoir",
             "description": "A numeric sensor, floats, or both. With both, the floats are a backup and contradictions are reported.",
             "data": {
               "level": "Numeric level sensor",
@@ -151,26 +153,27 @@
               "low_float": "Low float",
               "low_state": "State that means dry",
               "high_float": "High float",
-              "high_state": "State that means reached"
+              "high_state": "State that means full"
             },
             "data_description": {
               "level": "In metres, percent or litres.",
               "level_type": "Only for sensors that measure a length.",
-              "height": "From the bottom to the highest possible level. Needed for sensors in percent or measuring from the top, and for a reservoir measured in metres.",
-              "low_float": "The pump stops when it is dry. In a well, mount it at or below the stop level.",
+              "height": "From the bottom to the top of the reservoir. Needed for sensors that measure a length.",
+              "low_float": "The pump behind the reservoir stops when it is dry.",
               "low_state": "Binary sensors shown as \"Problem\" are on, those shown as \"OK\" are off.",
-              "high_float": "Well: enough water to pump again. Reservoir: full.",
+              "high_float": "The reservoir is full.",
               "high_state": "Binary sensors shown as \"Problem\" are on, those shown as \"OK\" are off."
             }
           }
-        }
+        },
+        "description": "The tank that the well fills or the rain flows into."
       },
       "outlet": {
-        "title": "Pump behind the reservoir",
+        "title": "Pump behind the reservoir{step}",
         "description": "The pump that brings water to the garden. All fields are optional.",
         "sections": {
           "pump": {
-            "name": "Pump",
+            "name": "Pump behind the reservoir",
             "description": "Leave out what your pump does not have.",
             "data": {
               "switch": "Switch",
@@ -242,9 +245,9 @@
       "step": {
         "well": {
           "title": "Well",
-          "description": "Fill in what you have. Everything can be changed later.",
+          "description": "The well and the pump in it. Fill in what you have. Everything can be changed later.",
           "data": {
-            "name": "Name",
+            "name": "Name of the well",
             "diameter": "Well diameter"
           },
           "data_description": {
@@ -252,7 +255,7 @@
           },
           "sections": {
             "gauge": {
-              "name": "Water level",
+              "name": "Water level in the well",
               "description": "A numeric sensor, floats, or both. With both, the floats are a backup and contradictions are reported.",
               "data": {
                 "level": "Numeric level sensor",
@@ -266,15 +269,15 @@
               "data_description": {
                 "level": "In metres, percent or litres.",
                 "level_type": "Only for sensors that measure a length.",
-                "height": "From the bottom to the highest possible level. Needed for sensors in percent or measuring from the top, and for a reservoir measured in metres.",
-                "low_float": "The pump stops when it is dry. In a well, mount it at or below the stop level.",
+                "height": "From the bottom to the highest possible water level. Needed for sensors in percent or measuring from the top.",
+                "low_float": "The pump stops when it is dry. Mount it at or below the stop level.",
                 "low_state": "Binary sensors shown as \"Problem\" are on, those shown as \"OK\" are off.",
-                "high_float": "Well: enough water to pump again. Reservoir: full.",
+                "high_float": "There is enough water to pump again.",
                 "high_state": "Binary sensors shown as \"Problem\" are on, those shown as \"OK\" are off."
               }
             },
             "pump": {
-              "name": "Pump",
+              "name": "Well pump",
               "description": "Leave out what your pump does not have.",
               "data": {
                 "switch": "Switch",

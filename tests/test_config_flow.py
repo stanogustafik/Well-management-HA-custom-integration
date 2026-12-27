@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers import device_registry as dr
 import pytest
 
 from custom_components.well_management.const import DOMAIN
@@ -73,6 +74,50 @@ async def test_well_with_reservoir(hass):
         "outlet": OUTLET,
     }
     assert result["result"].runtime_data.reservoir.wells
+
+
+async def test_titles_tell_the_step(hass):
+    def step(result):
+        return result["description_placeholders"]["step"]
+
+    result = await begin(hass, "well_reservoir")
+    assert step(result) == " (2/6)"
+    first, strategy, levels = parts(WELL)
+    seen = []
+    for answers in (first, strategy, levels, deepcopy(RESERVOIR)):
+        result = await answer(hass, result, answers)
+        seen.append(step(result))
+    assert seen == [" (3/6)", " (4/6)", " (5/6)", " (6/6)"]
+    assert step(await begin(hass, "rain")) == " (2/3)"
+
+    # Without a level sensor there is no choice of the start level.
+    first["gauge"] = {**first["gauge"], "low_float": "binary_sensor.low"}
+    del first["gauge"]["level"]
+    result = await answer(hass, await begin(hass, "well"), first)
+    assert (result["step_id"], step(result)) == ("levels", " (3/3)")
+
+
+async def test_named_well(hass):
+    first, strategy, levels = parts(WELL)
+    result = await begin(hass, "well_reservoir")
+    result = await answer(
+        hass,
+        result,
+        {"name": "Borehole", **first},
+        strategy,
+        levels,
+        deepcopy(RESERVOIR),
+        deepcopy(OUTLET),
+    )
+    assert result["title"] == "Garden"
+    names = {device.name for device in dr.async_get(hass).devices.values()}
+    assert names == {"Borehole", "Garden reservoir"}
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN,
+        context={"source": "reconfigure", "entry_id": result["result"].entry_id},
+    )
+    result = await answer(hass, result, {"next_step_id": "change_well"})
+    assert result["description_placeholders"] == {"step": ""}
 
 
 async def test_well_alone_asks_for_no_reservoir(hass):

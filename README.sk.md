@@ -1,3 +1,5 @@
+![Logo](https://raw.githubusercontent.com/stanogustafik/Well-management-HA-custom-integration/main/docs/logo.png)
+
 # Správa studne pre Home Assistant
 
 [English version](README.md)
@@ -24,7 +26,7 @@ Potrebuje Home Assistant 2025.7 alebo novší.
 | Studňa s nádržou | Plní nádrž a vie chrániť aj čerpadlo za ňou |
 | Nádrž na dažďovú vodu | Chráni čerpadlo za nádržou |
 
-Môžete pridať viac systémov a k jednej nádrži viac studní. Neskoršie zmeny urobíte v ponuke záznamu (tri bodky), v položke na zmenu konfigurácie.
+Studňa s nádržou môže mať vlastný názov, napríklad „Vrt“. Môžete pridať viac systémov a k jednej nádrži viac studní. Neskoršie zmeny urobíte v ponuke záznamu (tri bodky), v položke na zmenu konfigurácie.
 
 Ak ste používali verziu 0.1, integráciu odstráňte a pridajte znova. Jej štruktúra sa zmenila.
 

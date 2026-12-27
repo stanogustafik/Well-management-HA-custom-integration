@@ -167,6 +167,14 @@ class _WellSteps:
     _part: dict[str, Any]
     _fills: bool
 
+    def _step(self, step_id: str) -> dict[str, str]:
+        """Return the placeholders for the title of a step."""
+        return {}
+
+    def _name_field(self, form: _Form) -> dict[vol.Marker, Any]:
+        """Return the field for the name of the well, if it needs one."""
+        raise NotImplementedError
+
     def _gauge_error(self, gauge: Mapping[str, Any], litres: bool) -> str | None:
         """Return why the numeric sensor cannot be understood."""
         if not (entity_id := gauge.get(c.CONF_LEVEL)):
@@ -212,10 +220,8 @@ class _WellSteps:
                 return await self.async_step_strategy()
 
         form = _Form(self._part)
-        schema: dict[vol.Marker, Any] = {}
-        if self.source == "user" and isinstance(self, ConfigSubentryFlow):
-            schema[form.required(CONF_NAME)] = TextSelector()
-        schema |= {
+        schema = {
+            **self._name_field(form),
             vol.Required(c.CONF_GAUGE): _gauge_section(form),
             vol.Required(c.CONF_PUMP): _pump_section(form),
             form.optional(c.CONF_DIAMETER): _number(c.Tunable(0, 0.05, 20, 0.01, "m")),
@@ -223,6 +229,7 @@ class _WellSteps:
         return self.async_show_form(
             step_id="well",
             data_schema=vol.Schema(schema),
+            description_placeholders=self._step("well"),
             errors={"base": error} if error else {},
         )
 
@@ -241,6 +248,7 @@ class _WellSteps:
             form = _Form({c.CONF_STRATEGY: current if current in options else default})
             return self.async_show_form(
                 step_id="strategy",
+                description_placeholders=self._step("strategy"),
                 data_schema=vol.Schema(
                     {
                         form.required(c.CONF_STRATEGY): _choice(
@@ -314,7 +322,10 @@ class _WellSteps:
                 form, c.PROTECTION if self._fills else c.GUARD_PROTECTION
             )
         return self.async_show_form(
-            step_id="levels", data_schema=vol.Schema(fields), errors=errors
+            step_id="levels",
+            data_schema=vol.Schema(fields),
+            description_placeholders=self._step("levels"),
+            errors=errors,
         )
 
     def _live_pump(self) -> Pump | None:
@@ -358,6 +369,27 @@ class WellManagementConfigFlow(_WellSteps, ConfigFlow, domain=c.DOMAIN):
     @property
     def _changing(self) -> bool:
         return self.source == "reconfigure"
+
+    def _step(self, step_id: str) -> dict[str, str]:
+        """Tell how far the user is. Until the well is known, assume a level sensor."""
+        if self._changing:
+            return {"step": ""}
+        steps = ["user"]
+        if self._data[c.CONF_TYPE] != c.SystemType.RAIN:
+            well = self._data.get(c.PART_WELL, self._part)
+            numeric = step_id == "well" or bool(well[c.CONF_GAUGE].get(c.CONF_LEVEL))
+            steps.append("well")
+            if numeric:
+                steps.append("strategy")
+            if numeric or well[c.CONF_PUMP].get(c.CONF_SWITCH):
+                steps.append("levels")
+        if self._data[c.CONF_TYPE] != c.SystemType.WELL:
+            steps += ["reservoir", "outlet"]
+        return {"step": f" ({steps.index(step_id) + 1}/{len(steps)})"}
+
+    def _name_field(self, form: _Form) -> dict[vol.Marker, Any]:
+        """A well that is its own storage is simply named after the system."""
+        return {form.optional(CONF_NAME): TextSelector()} if self._fills else {}
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
@@ -500,6 +532,7 @@ class WellManagementConfigFlow(_WellSteps, ConfigFlow, domain=c.DOMAIN):
         return self.async_show_form(
             step_id="reservoir",
             data_schema=vol.Schema(schema),
+            description_placeholders=self._step("reservoir"),
             errors={"base": error} if error else {},
         )
 
@@ -523,6 +556,7 @@ class WellManagementConfigFlow(_WellSteps, ConfigFlow, domain=c.DOMAIN):
         return self.async_show_form(
             step_id="outlet",
             data_schema=vol.Schema(schema),
+            description_placeholders=self._step("outlet"),
             errors={"base": error} if error else {},
         )
 
@@ -544,6 +578,12 @@ class WellSubentryFlow(_WellSteps, ConfigSubentryFlow):
     def __init__(self) -> None:
         """Set up the dialog."""
         self._part = {}
+
+    def _name_field(self, form: _Form) -> dict[vol.Marker, Any]:
+        """Later the name is changed like that of any other entry."""
+        if self.source != "user":
+            return {}
+        return {form.required(CONF_NAME): TextSelector()}
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None

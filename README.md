@@ -1,3 +1,5 @@
+![Logo](https://raw.githubusercontent.com/stanogustafik/Well-management-HA-custom-integration/main/docs/logo.png)
+
 # Well Management for Home Assistant
 
 [Slovenská verzia](README.sk.md)
@@ -24,7 +26,7 @@ Requires Home Assistant 2025.7 or newer.
 | Well with a reservoir | Fills the reservoir, and can protect the pump behind it |
 | Rainwater reservoir | Protects the pump behind the reservoir |
 
-You can add several systems, and more wells to one reservoir. To change something later, choose **Reconfigure** in the menu of the entry.
+A well with a reservoir can have a name of its own, such as "Borehole". You can add several systems, and more wells to one reservoir. To change something later, choose **Reconfigure** in the menu of the entry.
 
 If you used version 0.1, remove the integration and add it again. Its structure has changed.
 

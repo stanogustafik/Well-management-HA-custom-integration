@@ -34,5 +34,3 @@ jobs:
       - uses: hacs/action@main
         with:
           category: integration
-          # The icon is not in the Home Assistant brands repository yet.
-          ignore: brands
