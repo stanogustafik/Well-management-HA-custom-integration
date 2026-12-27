@@ -104,6 +104,14 @@ Studňa aj nádrž majú vlastný senzor **Málo vody**. Karta vtedy zobrazí vo
 - Studňa ho spustí, keď je spodný plavák nasucho alebo keď sa hladina priblíži k hladine vypnutia (na začiatku na 0,1 m). Slabá studňa, ktorá sa v každom cykle vyčerpá, ho preto môže spustiť zakaždým.
 - Ak alarm nechcete, vypnite **Alarm pri nedostatku vody**. Dá sa to pre každé miesto zvlášť.
 
+## Zavlažovače a ventily
+
+Spotrebiče vody vyberiete v sprievodcovi. Ak zapnete **Zatvoriť spotrebiče bez vody**, integrácia ich zatvorí, keď je nádrž desať sekúnd prázdna, a zatvorí ich znova, ak ich medzitým niečo otvorí. Studňa bez nádrže sa považuje za prázdnu pri hladine vypnutia alebo keď je spodný plavák nasucho.
+
+- Ochrana je na začiatku vypnutá a funguje pri každom nastavení **Riadenia**.
+- Keď sa voda vráti, nič znova neotvorí.
+- Nerobí nič, kým si snímače hladiny odporujú alebo sú nedostupné.
+
 ## Závlaha
 
 Ak ste vybrali spotrebiče, integrácia ich vie polievať podľa týždenného plánu. Zapnete ju v zmene konfigurácie v časti **Závlaha** a plán vytvoríte na karte závlahy.
@@ -133,14 +141,6 @@ Každá podmienka sa dá vypnúť. Posledné dve patria k sebe.
 - Integrácia otvára ventily v každom režime **Ovládania**, aj pri voľbe **Len sleduje**, lebo tá sa týka len čerpadiel.
 
 Pri vypnutí Home Assistanta alebo opätovnom načítaní integrácie sa ventily, ktoré otvorila, zatvoria. Po páde sa zatvoria pri ďalšom spustení. Dovtedy ich nič nezatvorí, preto si vo ventile nastavte časový limit, ak ho má.
-
-## Zavlažovače a ventily
-
-Spotrebiče vody vyberiete v sprievodcovi. Ak zapnete **Zatvoriť spotrebiče bez vody**, integrácia ich zatvorí, keď je nádrž desať sekúnd prázdna, a zatvorí ich znova, ak ich medzitým niečo otvorí. Studňa bez nádrže sa považuje za prázdnu pri hladine vypnutia alebo keď je spodný plavák nasucho.
-
-- Ochrana je na začiatku vypnutá a funguje pri každom nastavení **Riadenia**.
-- Keď sa voda vráti, nič znova neotvorí.
-- Nerobí nič, kým si snímače hladiny odporujú alebo sú nedostupné.
 
 ## Zásoba vody
 
