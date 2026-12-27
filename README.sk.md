@@ -96,6 +96,22 @@ Po niekoľkých neúspešných pokusoch sa čerpadlo zablokuje, kým nestlačít
 
 Ak to zásuvka alebo relé podporuje, nastavte, aby po výpadku prúdu ostalo **vypnuté**.
 
+## Alarm pri nedostatku vody
+
+Studňa aj nádrž majú vlastný senzor **Málo vody**. Karta vtedy zobrazí vodu červenou a senzor môžete použiť vo vlastných upozorneniach.
+
+- Nádrž spustí alarm, keď je spodný plavák nasucho, keď je prázdna alebo keď zásoba klesne pod hodnotu **Alarm pod** (na začiatku 10 %).
+- Studňa ho spustí, keď je spodný plavák nasucho alebo keď sa hladina priblíži k hladine vypnutia (na začiatku na 0,1 m). Slabá studňa, ktorá sa v každom cykle vyčerpá, ho preto môže spustiť zakaždým.
+- Ak alarm nechcete, vypnite **Alarm pri nedostatku vody**. Dá sa to pre každé miesto zvlášť.
+
+## Zavlažovače a ventily
+
+Spotrebiče vody vyberiete v sprievodcovi. Ak zapnete **Zatvoriť spotrebiče bez vody**, integrácia ich zatvorí, keď je nádrž desať sekúnd prázdna, a zatvorí ich znova, ak ich medzitým niečo otvorí. Studňa bez nádrže sa považuje za prázdnu pri hladine vypnutia alebo keď je spodný plavák nasucho.
+
+- Ochrana je na začiatku vypnutá a funguje pri každom nastavení **Riadenia**.
+- Keď sa voda vráti, nič znova neotvorí.
+- Nerobí nič, kým si snímače hladiny odporujú alebo sú nedostupné.
+
 ## Zásoba vody
 
 Zásoba sa počíta z prítoku a odberu, preto treba merať oboje. Spresňujú ju plaváky. Kým sa niektorý z nich neaktivuje, alebo po dlhšom výpadku merania, je hodnota neznáma. S číselným snímačom sa litre berú z hladiny. Ak priteká aj dažďová voda, litre vie určiť len číselný snímač.

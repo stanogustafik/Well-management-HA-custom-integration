@@ -96,6 +96,22 @@ After several failed runs the pump is locked until you press **Reset fault**. If
 
 Set the plug or relay to stay **off** after a power failure, if it supports that.
 
+## Low water alarm
+
+A well and a reservoir each have a **Low water** sensor. The card then shows their water in red, and you can use the sensor in your own notifications.
+
+- A reservoir raises the alarm when its low float is dry, when it is empty, or when the stored water falls below **Alarm below** (10 % at first).
+- A well raises it when its low float is dry, or when the level comes close to the stop level (0.1 m at first). A weak well that is pumped down in every cycle may raise it each time.
+- To do without the alarm, turn off **Low water alarm**. This is possible for each place.
+
+## Sprinklers and valves
+
+Choose the water consumers in the dialog. If you turn on **Close consumers when empty**, the integration closes them once the reservoir has been empty for ten seconds, and closes them again if something opens them meanwhile. A well without a reservoir counts as empty at its stop level or when its low float is dry.
+
+- The protection is off at first and works whatever **Control** is set to.
+- It opens nothing again when the water is back.
+- It does nothing while the level sensors contradict each other or are unavailable.
+
 ## Stored water
 
 The stored volume is counted from the water flowing in and out, so it needs a meter on both sides. The floats correct it. Until one of them has been reached, or after a meter was unavailable for a long time, the value is unknown. With a numeric sensor the litres come from the level instead. If rain also flows in, only a numeric sensor can tell the litres.

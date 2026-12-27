@@ -14,7 +14,8 @@
         "menu_options": {
           "change_well": "Well",
           "change_reservoir": "Reservoir",
-          "change_outlet": "Pump behind the reservoir"
+          "change_outlet": "Pump behind the reservoir",
+          "change_consumers": "Sprinklers and valves"
         }
       },
       "well": {
@@ -35,7 +36,7 @@
             "data": {
               "level": "Numeric level sensor",
               "level_type": "The sensor measures",
-              "height": "Depth or height",
+              "height": "Depth of the well",
               "low_float": "Low float",
               "low_state": "State that means dry",
               "high_float": "High float",
@@ -44,7 +45,7 @@
             "data_description": {
               "level": "In metres, percent or litres.",
               "level_type": "Only for sensors that measure a length.",
-              "height": "From the bottom to the highest possible water level. Needed for sensors in percent or measuring from the top.",
+              "height": "From the ground to the bottom, so that the card can draw how deep the water is. Required if the sensor measures from the top or in percent. Then enter the distance from the sensor, or from the 100 % mark, to the bottom.",
               "low_float": "The pump stops when it is dry. Mount it at or below the stop level.",
               "low_state": "Binary sensors shown as \"Problem\" are on, those shown as \"OK\" are off.",
               "high_float": "There is enough water to pump again.",
@@ -214,6 +215,16 @@
             }
           }
         }
+      },
+      "consumers": {
+        "title": "Sprinklers and valves{step}",
+        "description": "What takes water in the garden. Optional. The card draws the consumers you choose here. Afterwards you can turn on the switch \"Close consumers when empty\": it closes them as soon as there is no water left.",
+        "data": {
+          "consumers": "Water consumers"
+        },
+        "data_description": {
+          "consumers": "Switches, valves or helpers. Do not choose the switch of a pump."
+        }
       }
     },
     "error": {
@@ -229,7 +240,8 @@
       "empty_above_full": "\"Empty up to\" must be more than 10 percentage points below \"Full from\".",
       "flow_unit": "The unit of the flow sensor is not supported. Use for example L/min, L/h or m³/h.",
       "total_unit": "The unit of the total water sensor is not supported. Use for example L or m³.",
-      "power_unit": "The unit of the power sensor is not supported. Use W or kW."
+      "power_unit": "The unit of the power sensor is not supported. Use W or kW.",
+      "consumer_is_pump": "The switch of a pump cannot be a consumer."
     },
     "abort": {
       "reconfigure_successful": "Changes saved."
@@ -260,7 +272,7 @@
               "data": {
                 "level": "Numeric level sensor",
                 "level_type": "The sensor measures",
-                "height": "Depth or height",
+                "height": "Depth of the well",
                 "low_float": "Low float",
                 "low_state": "State that means dry",
                 "high_float": "High float",
@@ -269,7 +281,7 @@
               "data_description": {
                 "level": "In metres, percent or litres.",
                 "level_type": "Only for sensors that measure a length.",
-                "height": "From the bottom to the highest possible water level. Needed for sensors in percent or measuring from the top.",
+                "height": "From the ground to the bottom, so that the card can draw how deep the water is. Required if the sensor measures from the top or in percent. Then enter the distance from the sensor, or from the 100 % mark, to the bottom.",
                 "low_float": "The pump stops when it is dry. Mount it at or below the stop level.",
                 "low_state": "Binary sensors shown as \"Problem\" are on, those shown as \"OK\" are off.",
                 "high_float": "There is enough water to pump again.",
@@ -496,6 +508,9 @@
       },
       "outlet_pumping": {
         "name": "Outlet pump running"
+      },
+      "low_water": {
+        "name": "Low water"
       }
     },
     "select": {
@@ -539,6 +554,12 @@
       },
       "economy_reserve": {
         "name": "Economy reserve"
+      },
+      "alarm_margin": {
+        "name": "Alarm above stop level by"
+      },
+      "alarm_volume": {
+        "name": "Alarm below"
       }
     },
     "time": {
@@ -566,6 +587,12 @@
       },
       "ignore_high": {
         "name": "Ignore high float"
+      },
+      "alarm": {
+        "name": "Low water alarm"
+      },
+      "close_consumers": {
+        "name": "Close consumers when empty"
       }
     }
   },

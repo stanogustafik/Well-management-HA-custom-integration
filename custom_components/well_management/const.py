@@ -31,6 +31,9 @@ CONF_PUMP = "pump"
 CONF_PROTECTION = "protection"
 CONF_SETTINGS = "settings"
 
+# Sprinklers and valves behind the pump that serves the garden
+CONF_CONSUMERS = "consumers"
+
 # Gauge
 CONF_LEVEL = "level"
 CONF_LEVEL_TYPE = "level_type"
@@ -108,6 +111,12 @@ TIMES: dict[str, Tunable] = {
     "timed_rest": Tunable(60, 1, 10080, 1, "min", 60),
     "float_rest": Tunable(60, 1, 10080, 1, "min", 60),
 }
+
+# Low water alarm: a well by metres above the stop level, a reservoir by its volume.
+ALARM_MARGIN = Tunable(0.1, 0, 50, 0.01, "m")
+ALARM_BAND = 0.1
+ALARM_PERCENT = 10
+ALARM_BAND_PERCENT = 3
 
 # How far a reservoir has to recover before its pump may run again.
 RESUME_PERCENT = 10

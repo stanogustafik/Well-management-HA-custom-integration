@@ -186,6 +186,16 @@ def _gauge_attributes(place: Place) -> dict[str, Any]:
     }
 
 
+def _garden_attributes(system: System, place: Place) -> dict[str, Any]:
+    """Return the consumers that get their water from this place."""
+    if place is not system.source:
+        return {}
+    return {
+        "consumers": list(system.consumers),
+        "consumers_locked": system.consumers_locked,
+    }
+
+
 class StatusSensor(PumpEntity, SensorEntity):
     """Explains what a pump does and why."""
 
@@ -193,7 +203,7 @@ class StatusSensor(PumpEntity, SensorEntity):
     _attr_options = [*Status]
     _unrecorded_attributes = frozenset(
         {"system_id", "system_type", "switch", "level", "flow", "power"}
-        | {"height", "water_level", "flow_rate", "power_draw"}
+        | {"height", "water_level", "flow_rate", "power_draw", "consumers"}
     )
 
     @property
@@ -212,6 +222,7 @@ class StatusSensor(PumpEntity, SensorEntity):
             "decided_by": decision.basis if decision else None,
             "fault": pump.logic.state.fault,
             **_gauge_attributes(pump.place),
+            **_garden_attributes(self.system, pump.place),
             "system_id": self.system.entry.entry_id,
             "system_type": self.system.type,
             "switch": pump.switch,
@@ -230,7 +241,9 @@ class ReservoirStateSensor(PlaceEntity, SensorEntity):
 
     _attr_device_class = SensorDeviceClass.ENUM
     _attr_options = [*ReservoirState]
-    _unrecorded_attributes = frozenset({"system_id", "system_type", "volume", "usable"})
+    _unrecorded_attributes = frozenset(
+        {"system_id", "system_type", "volume", "usable", "consumers"}
+    )
     place: Reservoir
 
     def __init__(self, system: System, reservoir: Reservoir) -> None:
@@ -247,6 +260,7 @@ class ReservoirStateSensor(PlaceEntity, SensorEntity):
         """Return what the card needs to find its way."""
         return {
             **_gauge_attributes(self.place),
+            **_garden_attributes(self.system, self.place),
             "system_id": self.system.entry.entry_id,
             "system_type": self.system.type,
             "volume": self.place.volume,

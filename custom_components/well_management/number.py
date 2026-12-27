@@ -1,4 +1,4 @@
-"""Numbers of well pumps."""
+"""Numbers of well pumps and of the low water alarms."""
 
 from __future__ import annotations
 
@@ -8,10 +8,10 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import DOMAIN, LEVELS, Tunable
-from .entity import PumpEntity, subentry_of
+from .const import ALARM_MARGIN, DOMAIN, LEVELS, Tunable
+from .entity import PlaceEntity, PumpEntity, subentry_of
 from .logic import Strategy
-from .runtime import Pump, System, WellManagementConfigEntry
+from .runtime import Place, Pump, Reservoir, System, WellManagementConfigEntry
 
 PARALLEL_UPDATES = 0
 
@@ -38,6 +38,17 @@ async def async_setup_entry(
             limit = Tunable(0, 0, system.reservoir.usable, 10, UnitOfVolume.LITERS)
             numbers.append(SettingNumber(system, pump, "economy_reserve", limit))
         async_add_entities(numbers, config_subentry_id=subentry_of(system, well))
+    for place in system.places:
+        if not place.signals or not place.can_measure_low:
+            continue
+        key, limit = "alarm_margin", ALARM_MARGIN
+        if isinstance(place, Reservoir):
+            key = "alarm_volume"
+            limit = Tunable(0, 0, place.usable, 10, UnitOfVolume.LITERS)
+        async_add_entities(
+            [AlarmNumber(system, place, key, limit)],
+            config_subentry_id=subentry_of(system, place),
+        )
 
 
 class SettingNumber(PumpEntity, NumberEntity):
@@ -65,3 +76,26 @@ class SettingNumber(PumpEntity, NumberEntity):
                 translation_domain=DOMAIN, translation_key="stop_level_zero"
             )
         self.system.async_set(self.pump, self.setting, value)
+
+
+class AlarmNumber(PlaceEntity, NumberEntity):
+    """Changes when the low water alarm is raised."""
+
+    _attr_mode = NumberMode.BOX
+
+    def __init__(self, system: System, place: Place, key: str, item: Tunable) -> None:
+        """Set up the number."""
+        super().__init__(system, place, key)
+        self._attr_native_min_value = item.low
+        self._attr_native_max_value = item.high
+        self._attr_native_step = item.step
+        self._attr_native_unit_of_measurement = item.unit
+
+    @property
+    def native_value(self) -> float:
+        """Return the limit."""
+        return self.place.alarm_limit
+
+    async def async_set_native_value(self, value: float) -> None:
+        """Change the limit."""
+        self.system.async_set_alarm(self.place, "limit", value)

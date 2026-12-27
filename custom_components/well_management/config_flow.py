@@ -110,6 +110,7 @@ class _Form:
 
 FLOAT = ["binary_sensor", "input_boolean"]
 SWITCH = ["switch", "input_boolean"]
+CONSUMER = ["switch", "valve", "input_boolean"]
 STATES = [STATE_ON, STATE_OFF]
 
 
@@ -385,6 +386,7 @@ class WellManagementConfigFlow(_WellSteps, ConfigFlow, domain=c.DOMAIN):
                 steps.append("levels")
         if self._data[c.CONF_TYPE] != c.SystemType.WELL:
             steps += ["reservoir", "outlet"]
+        steps.append("consumers")
         return {"step": f" ({steps.index(step_id) + 1}/{len(steps)})"}
 
     def _name_field(self, form: _Form) -> dict[vol.Marker, Any]:
@@ -416,16 +418,19 @@ class WellManagementConfigFlow(_WellSteps, ConfigFlow, domain=c.DOMAIN):
         """Ask which part to change."""
         self._data = dict(self._get_reconfigure_entry().data)
         menu = {
-            c.SystemType.WELL: ["change_well"],
+            c.SystemType.WELL: ["change_well", "change_consumers"],
             c.SystemType.WELL_RESERVOIR: [
                 "change_well",
                 "change_reservoir",
                 "change_outlet",
+                "change_consumers",
             ],
-            c.SystemType.RAIN: ["change_reservoir", "change_outlet"],
+            c.SystemType.RAIN: [
+                "change_reservoir",
+                "change_outlet",
+                "change_consumers",
+            ],
         }[self._data[c.CONF_TYPE]]
-        if len(menu) == 1:
-            return await self.async_step_change_well()
         return self.async_show_menu(step_id="reconfigure", menu_options=menu)
 
     async def async_step_change_well(
@@ -449,6 +454,12 @@ class WellManagementConfigFlow(_WellSteps, ConfigFlow, domain=c.DOMAIN):
         self._part = dict(self._data.get(c.PART_OUTLET, {}))
         return await self.async_step_outlet()
 
+    async def async_step_change_consumers(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Change the consumers."""
+        return await self.async_step_consumers()
+
     def _live_pump(self) -> Pump | None:
         if not self._changing:
             return None
@@ -470,9 +481,11 @@ class WellManagementConfigFlow(_WellSteps, ConfigFlow, domain=c.DOMAIN):
             system.async_apply_form(pump, self._part[c.CONF_SETTINGS])
         self._data[c.PART_WELL] = self._part
         self._part = {}
-        if self._changing or not self._fills:
+        if self._changing:
             return self._finish()
-        return await self.async_step_reservoir()
+        if self._fills:
+            return await self.async_step_reservoir()
+        return await self.async_step_consumers()
 
     def _reservoir_error(self, gauge: Mapping[str, Any]) -> str | None:
         """Return what is missing for the pumps of this system."""
@@ -544,7 +557,10 @@ class WellManagementConfigFlow(_WellSteps, ConfigFlow, domain=c.DOMAIN):
         if user_input is not None:
             if (error := _pump_error(self.hass, user_input[c.CONF_PUMP])) is None:
                 self._data[c.PART_OUTLET] = user_input
-                return self._finish()
+                self._part = {}
+                if self._changing:
+                    return self._finish()
+                return await self.async_step_consumers()
             self._part = user_input
         form = _Form(self._part)
         schema = {
@@ -557,6 +573,31 @@ class WellManagementConfigFlow(_WellSteps, ConfigFlow, domain=c.DOMAIN):
             step_id="outlet",
             data_schema=vol.Schema(schema),
             description_placeholders=self._step("outlet"),
+            errors={"base": error} if error else {},
+        )
+
+    async def async_step_consumers(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Ask for the sprinklers and valves."""
+        error = None
+        values: Mapping[str, Any] = self._data
+        if user_input is not None:
+            parts = [self._data.get(key, {}) for key in (c.PART_WELL, c.PART_OUTLET)]
+            if self._changing:
+                entry = self._get_reconfigure_entry()
+                parts += [item.data for item in entry.subentries.values()]
+            pumps = {part.get(c.CONF_PUMP, {}).get(c.CONF_SWITCH) for part in parts}
+            if not pumps & {*user_input.get(c.CONF_CONSUMERS, [])}:
+                self._data[c.CONF_CONSUMERS] = user_input.get(c.CONF_CONSUMERS, [])
+                return self._finish()
+            error, values = "consumer_is_pump", user_input
+        config = EntitySelectorConfig(domain=CONSUMER, multiple=True)
+        schema = {_Form(values).optional(c.CONF_CONSUMERS): EntitySelector(config)}
+        return self.async_show_form(
+            step_id="consumers",
+            data_schema=vol.Schema(schema),
+            description_placeholders=self._step("consumers"),
             errors={"base": error} if error else {},
         )
 

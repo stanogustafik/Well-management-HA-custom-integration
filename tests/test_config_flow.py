@@ -66,8 +66,13 @@ async def test_well_with_reservoir(hass):
     result = await answer(hass, result, broken)
     assert result["errors"] == {"base": "no_full_detection"}
     result = await answer(hass, result, deepcopy(RESERVOIR), deepcopy(OUTLET))
+    assert result["step_id"] == "consumers"
+    result = await answer(hass, result, {"consumers": ["input_boolean.pump"]})
+    assert result["errors"] == {"base": "consumer_is_pump"}
+    result = await answer(hass, result, {"consumers": ["valve.lawn"]})
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["data"] == {
+        "consumers": ["valve.lawn"],
         "type": "well_reservoir",
         "well": WELL,
         "reservoir": RESERVOIR,
@@ -81,20 +86,20 @@ async def test_titles_tell_the_step(hass):
         return result["description_placeholders"]["step"]
 
     result = await begin(hass, "well_reservoir")
-    assert step(result) == " (2/6)"
+    assert step(result) == " (2/7)"
     first, strategy, levels = parts(WELL)
     seen = []
-    for answers in (first, strategy, levels, deepcopy(RESERVOIR)):
+    for answers in (first, strategy, levels, deepcopy(RESERVOIR), deepcopy(OUTLET)):
         result = await answer(hass, result, answers)
         seen.append(step(result))
-    assert seen == [" (3/6)", " (4/6)", " (5/6)", " (6/6)"]
-    assert step(await begin(hass, "rain")) == " (2/3)"
+    assert seen == [" (3/7)", " (4/7)", " (5/7)", " (6/7)", " (7/7)"]
+    assert step(await begin(hass, "rain")) == " (2/4)"
 
     # Without a level sensor there is no choice of the start level.
     first["gauge"] = {**first["gauge"], "low_float": "binary_sensor.low"}
     del first["gauge"]["level"]
     result = await answer(hass, await begin(hass, "well"), first)
-    assert (result["step_id"], step(result)) == ("levels", " (3/3)")
+    assert (result["step_id"], step(result)) == ("levels", " (3/4)")
 
 
 async def test_named_well(hass):
@@ -108,6 +113,7 @@ async def test_named_well(hass):
         levels,
         deepcopy(RESERVOIR),
         deepcopy(OUTLET),
+        {},
     )
     assert result["title"] == "Garden"
     names = {device.name for device in dr.async_get(hass).devices.values()}
@@ -122,9 +128,9 @@ async def test_named_well(hass):
 
 async def test_well_alone_asks_for_no_reservoir(hass):
     result = await begin(hass, "well")
-    result = await answer(hass, result, *parts(GUARDED_WELL))
+    result = await answer(hass, result, *parts(GUARDED_WELL), {})
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert set(result["data"]) == {"type", "well"}
+    assert set(result["data"]) == {"type", "well", "consumers"}
 
 
 async def test_rain_asks_for_no_well(hass):
@@ -132,14 +138,14 @@ async def test_rain_asks_for_no_well(hass):
     assert result["step_id"] == "reservoir"
     data = {k: v for k, v in deepcopy(RESERVOIR).items() if k != "unmetered_inflow"}
     data["gauge"].pop("high_float")
-    result = await answer(hass, result, data, deepcopy(OUTLET))
+    result = await answer(hass, result, data, deepcopy(OUTLET), {})
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["data"]["reservoir"]["unmetered_inflow"] is True
 
 
 async def test_systems_are_independent(hass):
     for _ in range(2):
-        result = await answer(hass, await begin(hass, "well"), *parts(GUARDED_WELL))
+        result = await answer(hass, await begin(hass, "well"), *parts(GUARDED_WELL), {})
         assert result["type"] is FlowResultType.CREATE_ENTRY
     assert len(hass.config_entries.async_entries(DOMAIN)) == 2
 
@@ -196,6 +202,7 @@ async def test_meters_without_device_class(hass, key, unit, error):
     if error:
         assert result["errors"] == {"base": error}
     else:
+        result = await answer(hass, result, {})
         assert result["type"] is FlowResultType.CREATE_ENTRY
         found = result["result"].runtime_data.reservoir.pump
         if key == "flow":
@@ -216,7 +223,9 @@ async def test_well_with_floats_only(hass):
         "rest_end": "00:00:00",
         "protection": levels["protection"],
     }
-    result = await answer(hass, result, settings, deepcopy(RESERVOIR), deepcopy(OUTLET))
+    result = await answer(
+        hass, result, settings, deepcopy(RESERVOIR), deepcopy(OUTLET), {}
+    )
     pump = result["result"].runtime_data.wells[0].pump
     assert pump.settings.strategy == "floats"
     assert pump.settings.float_rest == 1800
@@ -251,6 +260,16 @@ async def test_reconfigure_other_parts(hass, entry, part):  # noqa: F811
     assert result["reason"] == "reconfigure_successful"
     if part == "change_reservoir":
         assert entry.runtime_data.reservoir.volume == 3000
+
+
+async def test_consumers_can_be_changed_later(hass, entry):  # noqa: F811
+    assert entry.runtime_data.consumers == []
+    for answers, stored in (({"consumers": ["switch.a"]}, ["switch.a"]), ({}, [])):
+        result = await entry.start_reconfigure_flow(hass)
+        menu = {"next_step_id": "change_consumers"}
+        result = await answer(hass, result, menu, answers)
+        assert result["reason"] == "reconfigure_successful"
+        assert entry.runtime_data.consumers == stored
 
 
 async def test_additional_well(hass, entry):  # noqa: F811

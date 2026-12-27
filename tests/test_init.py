@@ -15,6 +15,7 @@ import pytest
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
     async_fire_time_changed,
+    async_mock_service,
 )
 
 from custom_components.well_management.const import (
@@ -396,3 +397,111 @@ async def test_first_version_has_to_be_added_again(hass):
     assert not await hass.config_entries.async_setup(old.entry_id)
     assert old.state is ConfigEntryState.MIGRATION_ERROR
     await hass.config_entries.async_remove(old.entry_id)
+
+
+VALVES = {**BOTH, "consumers": ["input_boolean.outlet", "valve.lawn"]}
+
+
+async def test_low_float_raises_the_alarm(hass, entry, freezer):
+    assert value(hass, "binary_sensor", "reservoir_low_water") == "off"
+    await put(hass, "binary_sensor.top", "on")
+    await put(hass, "binary_sensor.bottom", "on")
+    assert value(hass, "binary_sensor", "reservoir_low_water") == "on"
+    await call(hass, "switch", "turn_off", "reservoir_alarm")
+    assert value(hass, "binary_sensor", "reservoir_low_water") == "off"
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert value(hass, "switch", "reservoir_alarm") == "off"
+    await call(hass, "switch", "turn_on", "reservoir_alarm")
+    assert value(hass, "binary_sensor", "reservoir_low_water") == "on"
+
+
+async def test_little_stored_water_raises_the_alarm(hass, entry, freezer):
+    # The reservoir is full, so 1700 l are known to be in it.
+    assert value(hass, "number", "reservoir_alarm_volume") == "170.0"
+    await put(hass, "binary_sensor.top", "on")
+    await put(hass, "sensor.out", "1.2")
+    await advance(hass, freezer, 600)
+    assert value(hass, "binary_sensor", "reservoir_low_water") == "off"
+    await call(hass, "number", "set_value", "reservoir_alarm_volume", value=1600)
+    assert value(hass, "binary_sensor", "reservoir_low_water") == "on"
+
+
+async def test_well_alarm_is_near_the_stop_level(hass, entry, freezer):
+    await call(hass, "number", "set_value", "well_alarm_margin", value=0.2)
+    for level, state in ((475, "off"), (470, "on"), (479, "on"), (481, "off")):
+        # Slowly, because a sudden jump would be taken for a faulty sensor.
+        await advance(hass, freezer, 70)
+        await put(hass, "sensor.level", str(level))
+        await advance(hass, freezer, 130)
+        assert value(hass, "binary_sensor", "well_low_water") == state, level
+
+
+@pytest.fixture
+async def valves(hass):
+    """Set up a system with two open consumers and record commands for the valve."""
+    calls = async_mock_service(hass, "valve", "close_valve")
+    await setup_system(hass, VALVES)
+    hass.states.async_set("valve.lawn", "open")
+    await switch_on(hass, "input_boolean.outlet")
+    return calls
+
+
+async def test_consumers_are_left_alone_by_default(hass, valves, freezer):
+    await put(hass, "binary_sensor.top", "on")
+    await put(hass, "binary_sensor.bottom", "on")
+    await advance(hass, freezer, 120)
+    assert not valves
+    assert hass.states.get("input_boolean.outlet").state == "on"
+
+
+async def test_consumers_are_closed_without_water(hass, valves, freezer):
+    await call(hass, "switch", "turn_on", "reservoir_close_consumers")
+    sensor = entity(hass, "sensor", "reservoir_reservoir_state")
+    await put(hass, "binary_sensor.top", "on")
+    # A float that bobs for a moment closes nothing.
+    await put(hass, "binary_sensor.bottom", "on")
+    await put(hass, "binary_sensor.bottom", "off")
+    await advance(hass, freezer, 30)
+    assert not valves
+    await put(hass, "binary_sensor.bottom", "on")
+    await advance(hass, freezer, 20)
+    assert hass.states.get("input_boolean.outlet").state == "off"
+    assert hass.states.get(sensor).attributes["consumers_locked"] is True
+    # The valve does not react, so the command is repeated, but not all the time.
+    assert len(valves) == 1
+    await advance(hass, freezer, 60)
+    assert len(valves) == 2
+    hass.states.async_set("valve.lawn", "closed")
+    # Opening one again while there is no water does not help.
+    await switch_on(hass, "input_boolean.outlet")
+    assert hass.states.get("input_boolean.outlet").state == "off"
+    await put(hass, "binary_sensor.bottom", "off")
+    await switch_on(hass, "input_boolean.outlet")
+    await advance(hass, freezer, 120)
+    assert hass.states.get("input_boolean.outlet").state == "on"
+    assert hass.states.get(sensor).attributes["consumers_locked"] is False
+    assert len(valves) == 2
+
+
+async def test_doubtful_sensors_close_nothing(hass, valves, freezer):
+    await call(hass, "switch", "turn_on", "reservoir_close_consumers")
+    # Full and dry at once.
+    await put(hass, "binary_sensor.bottom", "on")
+    await advance(hass, freezer, 200)
+    assert not valves
+    assert hass.states.get("input_boolean.outlet").state == "on"
+
+
+async def test_consumers_of_a_well_without_reservoir(hass, freezer):
+    data = {"type": "well", "well": GUARDED_WELL, "consumers": ["input_boolean.outlet"]}
+    await setup_system(hass, data)
+    await call(hass, "switch", "turn_on", "well_close_consumers")
+    await switch_on(hass, "input_boolean.outlet")
+    for level in ("300", "150"):
+        await put(hass, "sensor.level", level)
+        await advance(hass, freezer, 200)
+    assert hass.states.get("input_boolean.outlet").state == "on"
+    await put(hass, "sensor.level", "95")
+    await advance(hass, freezer, 200)
+    assert hass.states.get("input_boolean.outlet").state == "off"

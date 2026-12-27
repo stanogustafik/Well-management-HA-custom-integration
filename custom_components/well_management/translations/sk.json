@@ -14,7 +14,8 @@
         "menu_options": {
           "change_well": "Studňa",
           "change_reservoir": "Nádrž",
-          "change_outlet": "Čerpadlo za nádržou"
+          "change_outlet": "Čerpadlo za nádržou",
+          "change_consumers": "Zavlažovače a ventily"
         }
       },
       "well": {
@@ -35,7 +36,7 @@
             "data": {
               "level": "Číselný snímač hladiny",
               "level_type": "Snímač meria",
-              "height": "Hĺbka alebo výška",
+              "height": "Hĺbka studne alebo vrtu",
               "low_float": "Spodný plavák",
               "low_state": "Stav, ktorý znamená sucho",
               "high_float": "Horný plavák",
@@ -44,7 +45,7 @@
             "data_description": {
               "level": "V metroch, percentách alebo litroch.",
               "level_type": "Len pre snímače, ktoré merajú dĺžku.",
-              "height": "Od dna po najvyššiu možnú hladinu. Potrebná pre snímač v percentách alebo merajúci od vrchu.",
+              "height": "Od povrchu po dno, aby karta nakreslila, ako hlboko je voda. Povinná, ak snímač meria zhora alebo v percentách. Vtedy zadajte vzdialenosť od snímača alebo od značky 100 % po dno.",
               "low_float": "Keď je suchý, čerpadlo sa vypne. Umiestnite ho na úroveň hladiny vypnutia alebo nižšie.",
               "low_state": "Binárny senzor zobrazený ako „Problém“ je zapnutý, ako „OK“ vypnutý.",
               "high_float": "V studni je dosť vody na ďalšie čerpanie.",
@@ -214,6 +215,16 @@
             }
           }
         }
+      },
+      "consumers": {
+        "title": "Zavlažovače a ventily{step}",
+        "description": "Čo v záhrade odoberá vodu. Nepovinné. Karta nakreslí spotrebiče, ktoré tu vyberiete. Potom môžete zapnúť prepínač „Zatvoriť spotrebiče bez vody“: zatvorí ich hneď, ako sa voda minie.",
+        "data": {
+          "consumers": "Spotrebiče vody"
+        },
+        "data_description": {
+          "consumers": "Spínače, ventily alebo pomocníci. Nevyberajte spínač čerpadla."
+        }
       }
     },
     "error": {
@@ -229,7 +240,8 @@
       "empty_above_full": "„Prázdna do“ musí byť o viac než 10 percentuálnych bodov nižšie než „Plná od“.",
       "flow_unit": "Jednotka senzora prietoku nie je podporovaná. Použite napríklad L/min, L/h alebo m³/h.",
       "total_unit": "Jednotka senzora celkového množstva vody nie je podporovaná. Použite napríklad L alebo m³.",
-      "power_unit": "Jednotka senzora príkonu nie je podporovaná. Použite W alebo kW."
+      "power_unit": "Jednotka senzora príkonu nie je podporovaná. Použite W alebo kW.",
+      "consumer_is_pump": "Spínač čerpadla nemôže byť spotrebič."
     },
     "abort": {
       "reconfigure_successful": "Zmeny sú uložené."
@@ -260,7 +272,7 @@
               "data": {
                 "level": "Číselný snímač hladiny",
                 "level_type": "Snímač meria",
-                "height": "Hĺbka alebo výška",
+                "height": "Hĺbka studne alebo vrtu",
                 "low_float": "Spodný plavák",
                 "low_state": "Stav, ktorý znamená sucho",
                 "high_float": "Horný plavák",
@@ -269,7 +281,7 @@
               "data_description": {
                 "level": "V metroch, percentách alebo litroch.",
                 "level_type": "Len pre snímače, ktoré merajú dĺžku.",
-                "height": "Od dna po najvyššiu možnú hladinu. Potrebná pre snímač v percentách alebo merajúci od vrchu.",
+                "height": "Od povrchu po dno, aby karta nakreslila, ako hlboko je voda. Povinná, ak snímač meria zhora alebo v percentách. Vtedy zadajte vzdialenosť od snímača alebo od značky 100 % po dno.",
                 "low_float": "Keď je suchý, čerpadlo sa vypne. Umiestnite ho na úroveň hladiny vypnutia alebo nižšie.",
                 "low_state": "Binárny senzor zobrazený ako „Problém“ je zapnutý, ako „OK“ vypnutý.",
                 "high_float": "V studni je dosť vody na ďalšie čerpanie.",
@@ -496,6 +508,9 @@
       },
       "outlet_pumping": {
         "name": "Výstupné čerpadlo beží"
+      },
+      "low_water": {
+        "name": "Málo vody"
       }
     },
     "select": {
@@ -539,6 +554,12 @@
       },
       "economy_reserve": {
         "name": "Zásoba pre šetrný režim"
+      },
+      "alarm_margin": {
+        "name": "Alarm nad hladinou vypnutia o"
+      },
+      "alarm_volume": {
+        "name": "Alarm pod"
       }
     },
     "time": {
@@ -566,6 +587,12 @@
       },
       "ignore_high": {
         "name": "Ignorovať horný plavák"
+      },
+      "alarm": {
+        "name": "Alarm pri nedostatku vody"
+      },
+      "close_consumers": {
+        "name": "Zatvoriť spotrebiče bez vody"
       }
     }
   },

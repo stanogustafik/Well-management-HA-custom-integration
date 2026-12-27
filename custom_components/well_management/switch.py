@@ -1,4 +1,4 @@
-"""Switches that leave a broken sensor out."""
+"""Switches of wells and reservoirs."""
 
 from __future__ import annotations
 
@@ -26,11 +26,16 @@ async def async_setup_entry(
     """Create the switches."""
     system = entry.runtime_data
     for place in system.places:
+        entities: list[SwitchEntity] = []
         if len(place.signals) > 1:
-            async_add_entities(
-                [IgnoreSensor(system, place, signal) for signal in place.signals],
-                config_subentry_id=subentry_of(system, place),
-            )
+            entities += [
+                IgnoreSensor(system, place, signal) for signal in place.signals
+            ]
+        if place.signals:
+            entities.append(AlarmSwitch(system, place, "alarm"))
+        if place is system.source and place.signals and system.consumers:
+            entities.append(CloseConsumers(system, place, "close_consumers"))
+        async_add_entities(entities, config_subentry_id=subentry_of(system, place))
 
 
 class IgnoreSensor(PlaceEntity, SwitchEntity):
@@ -59,3 +64,41 @@ class IgnoreSensor(PlaceEntity, SwitchEntity):
     async def async_turn_off(self, **kwargs: Any) -> None:
         """Use the sensor again."""
         self.system.async_ignore(self.place, self._signal, False)
+
+
+class AlarmSwitch(PlaceEntity, SwitchEntity):
+    """On while the user wants to know about low water."""
+
+    _attr_entity_category = EntityCategory.CONFIG
+
+    @property
+    def is_on(self) -> bool:
+        """Return whether the alarm is turned on."""
+        return self.place.alarm.enabled
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        """Turn the alarm on."""
+        self.system.async_set_alarm(self.place, "enabled", True)
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        """Turn the alarm off."""
+        self.system.async_set_alarm(self.place, "enabled", False)
+
+
+class CloseConsumers(PlaceEntity, SwitchEntity):
+    """On while sprinklers and valves are closed when there is no water."""
+
+    _attr_entity_category = EntityCategory.CONFIG
+
+    @property
+    def is_on(self) -> bool:
+        """Return whether the protection is turned on."""
+        return self.system.close_consumers
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        """Close consumers when there is no water."""
+        self.system.async_set_close_consumers(True)
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        """Leave consumers alone."""
+        self.system.async_set_close_consumers(False)

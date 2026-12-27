@@ -42,6 +42,7 @@ from homeassistant.util.unit_conversion import (
 )
 
 from . import const as c
+from .alarm import Alarm
 from .gauge import Gauge, Reading, Side, Signal, judge
 from .logic import (
     Control,
@@ -61,6 +62,10 @@ from .volume import Balance, Meter
 _LOGGER = logging.getLogger(__name__)
 
 TICK = timedelta(seconds=10)
+# A float that only bobs for a moment must not close the valves.
+EMPTY_CONFIRM = timedelta(seconds=10)
+CLOSE_AGAIN = timedelta(seconds=60)
+OPEN_STATES = (STATE_ON, "open", "opening")
 # Rare writes spare the storage; important changes are saved at once.
 SAVE_DELAY = 300
 SAVE_NOW = 1
@@ -134,6 +139,8 @@ class Place:
         self.level_reported: datetime | None = None
         self.lost: list[str] = []
         self.pump: Pump | None = None
+        self.alarm = Alarm(**saved.get("alarm", {}))
+        self.low_water: bool | None = None
 
     @property
     def signals(self) -> list[Signal]:
@@ -159,6 +166,25 @@ class Place:
     @property
     def litres_per_unit(self) -> float | None:
         """Return the litres in one unit of the level."""
+        raise NotImplementedError
+
+    @property
+    def alarm_limit(self) -> float:
+        """Return the limit of the alarm as the user sees it."""
+        raise NotImplementedError
+
+    @property
+    def can_measure_low(self) -> bool:
+        """Return whether a number, not only a float, can raise the alarm."""
+        raise NotImplementedError
+
+    @property
+    def is_empty(self) -> bool:
+        """Return whether there is certainly no water left to use."""
+        raise NotImplementedError
+
+    def update_alarm(self) -> None:
+        """Find out whether water is low."""
         raise NotImplementedError
 
     def side(self, level: float) -> Side | None:
@@ -250,12 +276,41 @@ class Well(Place):
             return None
         return self.reading.level * self.litres_per_unit
 
+    @property
+    def can_measure_low(self) -> bool:
+        """Without a stop level there is nothing to compare with."""
+        return bool(
+            self.pump
+            and self.pump.settings.strategy in (Strategy.FIXED, Strategy.ADAPTIVE)
+        )
+
+    @property
+    def alarm_limit(self) -> float:
+        """Return the metres above the stop level."""
+        limit = self.alarm.limit
+        return c.ALARM_MARGIN.default if limit is None else limit
+
+    @property
+    def is_empty(self) -> bool:
+        """Return whether the water is down to the stop level."""
+        if self.gauge.suspects:
+            return False
+        level = self.reading.level if self.can_measure_low else None
+        return self.reading.low is True or (
+            level is not None and level <= self.pump.settings.stop_level
+        )
+
+    def update_alarm(self) -> None:
+        """Compare the level with the stop level."""
+        level, limit = None, 0.0
+        if self.can_measure_low:
+            level = self.reading.level
+            limit = self.pump.settings.stop_level + self.alarm_limit
+        self.low_water = self.alarm.update(self.reading.low, level, limit, c.ALARM_BAND)
+
     def side(self, level: float) -> Side | None:
         """Compare with the stop level, which both floats have to agree with."""
-        if self.pump is None or self.pump.settings.strategy not in (
-            Strategy.FIXED,
-            Strategy.ADAPTIVE,
-        ):
+        if not self.can_measure_low:
             return None
         settings = self.pump.settings
         if level < settings.stop_level:
@@ -341,6 +396,41 @@ class Reservoir(Place):
     def needs_full(self) -> bool:
         """Return whether a pump of ours could overfill the reservoir."""
         return any(well.pump.settings.has_switch for well in self.wells)
+
+    @property
+    def can_measure_low(self) -> bool:
+        """Return whether the litres can ever be known."""
+        if Signal.LEVEL in self.signals:
+            return True
+        meters = [self.pump, *(well.pump for well in self.wells)]
+        return (
+            not self.config.get(c.CONF_UNMETERED)
+            and len(meters) > 1
+            and all(pump and pump.has_meter for pump in meters)
+        )
+
+    @property
+    def alarm_limit(self) -> float:
+        """Return the litres."""
+        limit = self.alarm.limit
+        return self.usable * c.ALARM_PERCENT / 100 if limit is None else limit
+
+    @property
+    def is_empty(self) -> bool:
+        """Return whether the sensors agree that it is empty."""
+        return self.state is ReservoirState.EMPTY
+
+    def update_alarm(self) -> None:
+        """Compare the stored litres with the limit."""
+        dry = self.reading.low
+        if self.is_empty:
+            dry = True
+        self.low_water = self.alarm.update(
+            dry,
+            self.stored,
+            self.alarm_limit,
+            self.usable * c.ALARM_BAND_PERCENT / 100,
+        )
 
     def side(self, level: float) -> Side:
         """Compare with the middle between empty and full."""
@@ -618,6 +708,25 @@ class System:
         self._listeners: list[CALLBACK_TYPE] = []
         self._save_pending = False
         self._stopped = False
+        self.consumers: list[str] = list(entry.data.get(c.CONF_CONSUMERS, []))
+        # Whether consumers are closed when there is no water. The user turns it on.
+        self.close_consumers = False
+        self._empty_since: datetime | None = None
+        self._closed_at: dict[str, datetime] = {}
+
+    @property
+    def source(self) -> Place:
+        """Return the place that the garden gets its water from."""
+        return self.reservoir or self.wells[0]
+
+    @property
+    def consumers_locked(self) -> bool:
+        """Return whether consumers are being kept closed."""
+        return (
+            self.close_consumers
+            and self._empty_since is not None
+            and dt_util.now() - self._empty_since >= EMPTY_CONFIRM
+        )
 
     @property
     def places(self) -> Iterator[Place]:
@@ -640,6 +749,7 @@ class System:
     async def async_load(self) -> None:
         """Create the parts from the configuration."""
         saved = await self._store.async_load() or {}
+        self.close_consumers = saved.get("close_consumers", False)
         data = self.entry.data
         if c.PART_RESERVOIR in data:
             key = c.PART_RESERVOIR
@@ -673,7 +783,7 @@ class System:
                 source
                 for part in (*self.places, *self.pumps)
                 for source in part.sources
-            }
+            } | {*self.consumers}
             self.entry.async_on_unload(
                 async_track_state_change_event(self.hass, sources, self._changed)
             )
@@ -723,9 +833,61 @@ class System:
                     self.hass, self._async_switch(pump, pump.decision.command)
                 )
             self._update_fault(pump)
+        for place in self.places:
+            place.update_alarm()
+        self._protect_consumers(now)
         self._save(urgent)
         for listener in list(self._listeners):
             listener()
+
+    @callback
+    def _protect_consumers(self, now: datetime) -> None:
+        """Close whatever is open while there is no water, if the user wants that."""
+        if not self.source.is_empty:
+            self._empty_since = None
+            self._closed_at.clear()
+            return
+        self._empty_since = self._empty_since or now
+        if not self.consumers_locked:
+            return
+        for entity_id in self.consumers:
+            state = self.hass.states.get(entity_id)
+            if state is None or state.state not in OPEN_STATES:
+                self._closed_at.pop(entity_id, None)
+                continue
+            last = self._closed_at.get(entity_id)
+            if last and now - last < CLOSE_AGAIN:
+                continue
+            self._closed_at[entity_id] = now
+            self.entry.async_create_task(self.hass, self._async_close(entity_id))
+
+    async def _async_close(self, entity_id: str) -> None:
+        _LOGGER.info("%s is empty: closing %s", self.name(self.source), entity_id)
+        domain = entity_id.split(".")[0]
+        try:
+            await self.hass.services.async_call(
+                domain,
+                "close_valve" if domain == "valve" else "turn_off",
+                {ATTR_ENTITY_ID: entity_id},
+                blocking=True,
+            )
+        except HomeAssistantError as err:
+            # It is tried again as long as the consumer is open.
+            _LOGGER.warning("%s did not respond: %s", entity_id, err)
+
+    @callback
+    def async_set_alarm(self, place: Place, key: str, value: Any) -> None:
+        """Change the alarm of a place."""
+        setattr(place.alarm, key, value)
+        self._save(urgent=True)
+        self.async_update()
+
+    @callback
+    def async_set_close_consumers(self, close: bool) -> None:
+        """Choose whether consumers are closed when there is no water."""
+        self.close_consumers = close
+        self._save(urgent=True)
+        self.async_update()
 
     @callback
     def _save(self, urgent: bool = False) -> None:
@@ -832,8 +994,13 @@ class System:
     def _data(self) -> dict[str, Any]:
         self._save_pending = False
         data: dict[str, Any] = {
-            place.key: {"gauge": place.gauge.as_dict()} for place in self.places
+            place.key: {
+                "gauge": place.gauge.as_dict(),
+                "alarm": place.alarm.as_dict(),
+            }
+            for place in self.places
         }
+        data["close_consumers"] = self.close_consumers
         if self.reservoir:
             data[self.reservoir.key]["balance"] = self.reservoir.balance.as_dict()
         return data | {f"pump_{pump.key}": pump.as_dict() for pump in self.pumps}

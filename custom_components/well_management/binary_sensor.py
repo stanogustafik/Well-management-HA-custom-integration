@@ -25,6 +25,8 @@ async def async_setup_entry(
     system = entry.runtime_data
     for place in system.places:
         entities: list[BinarySensorEntity] = [Problem(system, place, "problem")]
+        if place.signals:
+            entities.append(LowWater(system, place, "low_water"))
         if place.pump:
             entities.append(Pumping(system, place.pump, "pumping"))
         if isinstance(place, Reservoir) and place.wells:
@@ -55,6 +57,17 @@ class Problem(PlaceEntity, BinarySensorEntity):
             return True
         pump = self.place.pump
         return bool(pump and pump.decision and pump.decision.status in PROBLEM_STATUSES)
+
+
+class LowWater(PlaceEntity, BinarySensorEntity):
+    """On while water is low and the alarm for it is turned on."""
+
+    _attr_device_class = BinarySensorDeviceClass.PROBLEM
+
+    @property
+    def is_on(self) -> bool | None:
+        """Return the state."""
+        return self.place.low_water
 
 
 class Filling(PlaceEntity, BinarySensorEntity):

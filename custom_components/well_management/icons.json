@@ -62,6 +62,12 @@
       },
       "economy_reserve": {
         "default": "mdi:water-check"
+      },
+      "alarm_margin": {
+        "default": "mdi:water-alert"
+      },
+      "alarm_volume": {
+        "default": "mdi:water-alert"
       }
     },
     "time": {
@@ -97,6 +103,20 @@
         "default": "mdi:eye",
         "state": {
           "on": "mdi:eye-off"
+        }
+      },
+      "alarm": {
+        "default": "mdi:water-alert"
+      },
+      "close_consumers": {
+        "default": "mdi:valve-closed"
+      }
+    },
+    "binary_sensor": {
+      "low_water": {
+        "default": "mdi:water-check",
+        "state": {
+          "on": "mdi:water-alert"
         }
       }
     }
