@@ -165,15 +165,27 @@ async def test_no_water_no_irrigation(hass, system, freezer):
         await act(hass, "run_program", program=program)
 
 
-async def test_program_that_needs_too_much_water(hass, system, freezer):
-    await plan(hass, zones=((A, 60, 1),))
-    await act(hass, "set_flow", zone=A, flow=20)
+async def test_little_water_is_no_reason_not_to_start(hass, system, freezer):
     # Full is 1700 litres.
+    await plan(hass, zones=((A, 60, 1),))
+    await act(hass, "set_flow", zone=A, flow=100)
     assert info(hass)["blocked"] is None
-    await act(hass, "set_flow", zone=A, flow=30)
+    await advance(hass, freezer, 60)
+    assert watered(hass) == ["a"]
+
+
+async def test_empty_reservoir_prevents_a_start(hass, system, freezer):
+    await plan(hass, start="05:01")
+    await put(hass, "binary_sensor.top", "on")
+    await put(hass, "binary_sensor.bottom", "on")
+    await advance(hass, freezer, 20)
     assert info(hass)["blocked"] == "water"
     await call(hass, "switch", "turn_off", "irrigation_check_water")
     assert info(hass)["blocked"] is None
+    await call(hass, "switch", "turn_on", "irrigation_check_water")
+    await advance(hass, freezer, 90)
+    assert watered(hass) == []
+    assert info(hass)["history"][-1]["result"] == "water"
 
 
 async def test_flow_is_learned_from_a_zone_alone(hass, system, freezer):

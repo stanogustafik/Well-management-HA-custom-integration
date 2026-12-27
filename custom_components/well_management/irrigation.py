@@ -178,18 +178,8 @@ class Irrigation:
         """Return the litres per minute of a zone: entered by the user, or learned."""
         return self.flows.get(zone, self.learned.get(zone))
 
-    def litres(self, program: Program) -> float | None:
-        """Return the water a program needs, as far as the flows are known."""
-        parts = [
-            self.flow_of(zone) * seconds / 60
-            for step in program.steps(self.system.consumers)
-            for zone, seconds in step.items()
-            if self.flow_of(zone) is not None
-        ]
-        return sum(parts) if parts else None
-
-    def blocked(self, program: Program) -> str | None:
-        """Return why a program would not start now."""
+    def blocked(self) -> str | None:
+        """Return why no program would start now."""
         options = self.options
         if options.skip_rain and self.raining:
             return "rain"
@@ -198,14 +188,9 @@ class Irrigation:
         rain = self.expected_rain
         if options.skip_forecast and rain is not None and rain >= options.forecast_rain:
             return "forecast"
-        if self.system.consumers_locked:
+        # An estimate that the water may not last is no reason to water nothing.
+        if self.system.consumers_locked or (options.check_water and self.system.is_dry):
             return "water"
-        if options.check_water:
-            need, stored = self.litres(program), self.stored
-            if self.system.is_dry or (
-                need is not None and stored is not None and need > stored
-            ):
-                return "water"
         return None
 
     @property
@@ -268,7 +253,7 @@ class Irrigation:
             elif now - at > LATE:
                 reason = "missed"
             else:
-                reason = self.blocked(program)
+                reason = self.blocked()
             if reason is None:
                 self._start(program, now, manual=False)
                 continue
@@ -446,7 +431,7 @@ class Irrigation:
             ],
             "next_program": upcoming[0].id if upcoming else None,
             "next_start": upcoming[1].isoformat() if upcoming else None,
-            "blocked": self.blocked(upcoming[0]) if upcoming else None,
+            "blocked": self.blocked() if upcoming else None,
             "raining": self.raining,
             "wet": self.wet,
             "expected_rain": self.expected_rain,

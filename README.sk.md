@@ -127,11 +127,12 @@ Program má čas začiatku, dni a minúty pre každú zónu. Zóny idú po sebe.
 | Začne pršať | Bežiaci program sa zastaví a zvyšok sa vynechá |
 | Snímač vlhkosti pôdy alebo dažďový spínač je zapnutý | Program sa nespustí |
 | Do zvoleného počtu hodín sa čaká silný dážď | Program sa nespustí |
-| Zásoba vody je menšia, než program potrebuje | Program sa nespustí |
+| Nádrž alebo studňa je prázdna | Program sa nespustí |
 | Voda sa minie | Bežiaci program sa zastaví |
 
 Každá podmienka sa dá vypnúť. Posledné dve patria k sebe.
 
+- Program sa spustí, aj keď zásoba vody možno nevystačí naň celý. Litre sú len odhad a vrt medzitým nádrž dopĺňa. Karta na to upozorní.
 - Nedostupný snímač alebo predpoveď ničomu nebráni.
 - Služba s predpoveďou musí uvádzať množstvo zrážok, nielen pravdepodobnosť.
 - Program spustený ručne neberie ohľad na počasie. Zastaví ho až ďalší dážď.

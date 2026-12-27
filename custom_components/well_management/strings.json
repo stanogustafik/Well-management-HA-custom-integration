@@ -649,7 +649,7 @@
         "name": "Water by the plan"
       },
       "check_water": {
-        "name": "Do not start without enough water"
+        "name": "Do not water when the source is empty"
       },
       "skip_rain": {
         "name": "Do not start while it rains"

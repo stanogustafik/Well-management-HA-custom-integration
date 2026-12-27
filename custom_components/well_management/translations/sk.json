@@ -649,7 +649,7 @@
         "name": "Polievať podľa plánu"
       },
       "check_water": {
-        "name": "Nespustiť, keď nestačí voda"
+        "name": "Nepolievať, keď je nádrž alebo studňa prázdna"
       },
       "skip_rain": {
         "name": "Nespustiť, keď prší"

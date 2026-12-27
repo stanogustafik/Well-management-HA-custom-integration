@@ -127,11 +127,12 @@ A program has a start time, days, and minutes for each zone. Zones run one after
 | It starts to rain | The running program stops, and the rest is left out |
 | The soil moisture or rain switch is on | The program does not start |
 | Heavy rain is forecast within the chosen hours | The program does not start |
-| The stored water is less than the program needs | The program does not start |
+| The reservoir or well is empty | The program does not start |
 | The water runs out | The running program stops |
 
 Each condition can be turned off. The last two belong together.
 
+- A program starts even if the stored water may not last for all of it. The litres are only an estimate, and the well refills the reservoir meanwhile. The card warns you.
 - A sensor or forecast that is unavailable prevents nothing.
 - The forecast service has to tell the amount of rain, not only its probability.
 - A program that you start by hand ignores the weather. It stops at the next rain.
