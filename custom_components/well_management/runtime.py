@@ -54,6 +54,7 @@ from .logic import (
     Strategy,
 )
 from .logic import State as LogicState
+from .units import find_unit
 from .volume import Balance, Meter
 
 _LOGGER = logging.getLogger(__name__)
@@ -88,9 +89,11 @@ def _read(
     if (value := _number(state)) is None:
         return None
     source = state.attributes.get(ATTR_UNIT_OF_MEASUREMENT)
-    if source in converter.VALID_UNITS:
-        value = converter.convert(value, source, unit)
-    return value
+    if source is None:
+        return value
+    if (source := find_unit(source, converter)) is None:
+        return None
+    return converter.convert(value, source, unit)
 
 
 def _read_switch(hass: HomeAssistant, entity_id: str | None) -> bool | None:
@@ -181,8 +184,8 @@ class Place:
         unit = state.attributes.get(ATTR_UNIT_OF_MEASUREMENT)
         if unit == PERCENTAGE:
             return value * self.height / 100 if self.height else None
-        if unit in VolumeConverter.VALID_UNITS:
-            litres = VolumeConverter.convert(value, unit, UnitOfVolume.LITERS)
+        if unit and (volume := find_unit(unit, VolumeConverter)):
+            litres = VolumeConverter.convert(value, volume, UnitOfVolume.LITERS)
             return litres / self.litres_per_unit if self.litres_per_unit else None
         if unit in DistanceConverter.VALID_UNITS:
             value = DistanceConverter.convert(value, unit, UnitOfLength.METERS)

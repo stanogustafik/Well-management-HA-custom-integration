@@ -223,7 +223,10 @@
       "start_too_low": "Must be at least the stop level plus the minimum gap.",
       "no_gauge": "Choose at least one level sensor or float.",
       "no_full_detection": "The well pump needs to know when the reservoir is full. Add a high float or a numeric sensor.",
-      "empty_above_full": "\"Empty up to\" must be more than 10 percentage points below \"Full from\"."
+      "empty_above_full": "\"Empty up to\" must be more than 10 percentage points below \"Full from\".",
+      "flow_unit": "The unit of the flow sensor is not supported. Use for example L/min, L/h or m³/h.",
+      "total_unit": "The unit of the total water sensor is not supported. Use for example L or m³.",
+      "power_unit": "The unit of the power sensor is not supported. Use W or kW."
     },
     "abort": {
       "reconfigure_successful": "Changes saved."
@@ -354,7 +357,10 @@
         "diameter_required": "Enter the well diameter, it is needed for a sensor in litres.",
         "unknown_unit": "The unit of the level sensor is not supported. Use a length, percent or a volume.",
         "stop_level_zero": "The stop level must be above zero, or the pump could run dry.",
-        "start_too_low": "Must be at least the stop level plus the minimum gap."
+        "start_too_low": "Must be at least the stop level plus the minimum gap.",
+        "flow_unit": "The unit of the flow sensor is not supported. Use for example L/min, L/h or m³/h.",
+        "total_unit": "The unit of the total water sensor is not supported. Use for example L or m³.",
+        "power_unit": "The unit of the power sensor is not supported. Use W or kW."
       },
       "abort": {
         "reconfigure_successful": "Changes saved.",

@@ -121,6 +121,42 @@ async def test_missing_answers(hass, gauge, unit, error):
     assert result["errors"] == {"base": error}
 
 
+@pytest.mark.parametrize(
+    ("key", "unit", "error"),
+    [
+        ("flow", "l/min", None),
+        ("flow", "m3/h", None),
+        ("flow", None, None),
+        ("flow", "bar", "flow_unit"),
+        ("total", "l", None),
+        ("total", "kWh", "total_unit"),
+        ("power", "W", None),
+        ("power", "A", "power_unit"),
+    ],
+)
+async def test_meters_without_device_class(hass, key, unit, error):
+    """Home-made sensors have no device class and spell units freely."""
+    hass.states.async_set("sensor.meter", "3", {"unit_of_measurement": unit})
+    pump = {"dry_protected": True, "self_stopping": True, key: "sensor.meter"}
+    first = {**parts(WELL)[0], "pump": pump}
+    result = await answer(hass, await begin(hass, "well_reservoir"), first)
+    assert result["errors"] == ({"base": error} if error else {}) or (
+        error is None and result["step_id"] == "strategy"
+    )
+
+    result = await begin(hass, "rain")
+    data = {k: v for k, v in deepcopy(RESERVOIR).items() if k != "unmetered_inflow"}
+    outlet = {**deepcopy(OUTLET), "pump": pump}
+    result = await answer(hass, result, data, outlet)
+    if error:
+        assert result["errors"] == {"base": error}
+    else:
+        assert result["type"] is FlowResultType.CREATE_ENTRY
+        found = result["result"].runtime_data.reservoir.pump
+        if key == "flow":
+            assert found.flow == pytest.approx(50 if unit == "m3/h" else 3)
+
+
 async def test_well_with_floats_only(hass):
     first, _, levels = parts(WELL)
     first["gauge"].pop("level")

@@ -20,7 +20,7 @@ from homeassistant.const import (
     STATE_OFF,
     STATE_ON,
 )
-from homeassistant.core import callback
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.data_entry_flow import section
 from homeassistant.helpers.selector import (
     BooleanSelector,
@@ -35,12 +35,18 @@ from homeassistant.helpers.selector import (
     TextSelector,
     TimeSelector,
 )
-from homeassistant.util.unit_conversion import DistanceConverter, VolumeConverter
+from homeassistant.util.unit_conversion import (
+    DistanceConverter,
+    PowerConverter,
+    VolumeConverter,
+    VolumeFlowRateConverter,
+)
 import voluptuous as vol
 
 from . import const as c
 from .logic import Strategy
 from .runtime import Pump
+from .units import find_unit, is_known
 
 
 def _number(item: c.Tunable) -> NumberSelector:
@@ -52,13 +58,24 @@ def _number(item: c.Tunable) -> NumberSelector:
     return NumberSelector(config)
 
 
-def _entity(
-    domain: str | list[str], device_class: str | list[str] | None = None
-) -> EntitySelector:
-    config = EntitySelectorConfig(domain=domain)
-    if device_class:
-        config["device_class"] = device_class
-    return EntitySelector(config)
+def _entity(domain: str | list[str]) -> EntitySelector:
+    # No device class: home-made sensors often have none and would not be offered.
+    return EntitySelector(EntitySelectorConfig(domain=domain))
+
+
+METERS = {
+    c.CONF_FLOW: VolumeFlowRateConverter,
+    c.CONF_TOTAL: VolumeConverter,
+    c.CONF_POWER: PowerConverter,
+}
+
+
+def _pump_error(hass: HomeAssistant, pump: Mapping[str, Any]) -> str | None:
+    """Return why a meter of the pump cannot be understood."""
+    for key, converter in METERS.items():
+        if key in pump and not is_known(hass.states.get(pump[key]), converter):
+            return f"{key}_unit"
+    return None
 
 
 def _choice(options: list[str], key: str, as_list: bool = False) -> SelectSelector:
@@ -130,9 +147,9 @@ def _pump_section(form: _Form) -> section:
                 inner.optional(c.CONF_SWITCH): _entity(SWITCH),
                 inner.required(c.CONF_DRY_PROTECTED, False): BooleanSelector(),
                 inner.required(c.CONF_SELF_STOPPING, False): BooleanSelector(),
-                inner.optional(c.CONF_FLOW): _entity("sensor", "volume_flow_rate"),
-                inner.optional(c.CONF_TOTAL): _entity("sensor", ["water", "volume"]),
-                inner.optional(c.CONF_POWER): _entity("sensor", "power"),
+                inner.optional(c.CONF_FLOW): _entity("sensor"),
+                inner.optional(c.CONF_TOTAL): _entity("sensor"),
+                inner.optional(c.CONF_POWER): _entity("sensor"),
             }
         ),
         {"collapsed": False},
@@ -159,7 +176,7 @@ class _WellSteps:
         height = gauge.get(c.CONF_HEIGHT)
         if gauge[c.CONF_LEVEL_TYPE] == c.LEVEL_FROM_TOP and not height:
             return "height_required"
-        if unit == PERCENTAGE or unit in VolumeConverter.VALID_UNITS:
+        if unit == PERCENTAGE or (unit and find_unit(unit, VolumeConverter)):
             if unit == PERCENTAGE:
                 return None if litres or height else "height_required"
             known = litres or self._part.get(c.CONF_DIAMETER)
@@ -188,7 +205,9 @@ class _WellSteps:
             elif gauge.get(c.CONF_HIGH_FLOAT) and not any(entities[:2]):
                 error = "low_required"
             else:
-                error = self._gauge_error(gauge, litres=False)
+                error = self._gauge_error(gauge, litres=False) or _pump_error(
+                    self.hass, pump
+                )
             if error is None:
                 return await self.async_step_strategy()
 
@@ -488,9 +507,12 @@ class WellManagementConfigFlow(_WellSteps, ConfigFlow, domain=c.DOMAIN):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Ask for the pump that takes water out of the reservoir."""
+        error = None
         if user_input is not None:
-            self._data[c.PART_OUTLET] = user_input
-            return self._finish()
+            if (error := _pump_error(self.hass, user_input[c.CONF_PUMP])) is None:
+                self._data[c.PART_OUTLET] = user_input
+                return self._finish()
+            self._part = user_input
         form = _Form(self._part)
         schema = {
             vol.Required(c.CONF_PUMP): _pump_section(form),
@@ -498,7 +520,11 @@ class WellManagementConfigFlow(_WellSteps, ConfigFlow, domain=c.DOMAIN):
                 form, c.GUARD_PROTECTION
             ),
         }
-        return self.async_show_form(step_id="outlet", data_schema=vol.Schema(schema))
+        return self.async_show_form(
+            step_id="outlet",
+            data_schema=vol.Schema(schema),
+            errors={"base": error} if error else {},
+        )
 
     def _finish(self) -> ConfigFlowResult:
         if not self._changing:

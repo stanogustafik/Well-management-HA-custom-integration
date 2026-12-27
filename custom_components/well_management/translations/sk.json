@@ -223,7 +223,10 @@
       "start_too_low": "Musí byť aspoň hladina vypnutia plus najmenší rozostup.",
       "no_gauge": "Vyberte aspoň jeden snímač hladiny alebo plavák.",
       "no_full_detection": "Čerpadlo studne potrebuje vedieť, kedy je nádrž plná. Pridajte horný plavák alebo číselný snímač.",
-      "empty_above_full": "„Prázdna do“ musí byť o viac než 10 percentuálnych bodov nižšie než „Plná od“."
+      "empty_above_full": "„Prázdna do“ musí byť o viac než 10 percentuálnych bodov nižšie než „Plná od“.",
+      "flow_unit": "Jednotka senzora prietoku nie je podporovaná. Použite napríklad L/min, L/h alebo m³/h.",
+      "total_unit": "Jednotka senzora celkového množstva vody nie je podporovaná. Použite napríklad L alebo m³.",
+      "power_unit": "Jednotka senzora príkonu nie je podporovaná. Použite W alebo kW."
     },
     "abort": {
       "reconfigure_successful": "Zmeny sú uložené."
@@ -354,7 +357,10 @@
         "diameter_required": "Zadajte priemer studne, pre snímač v litroch je potrebný.",
         "unknown_unit": "Jednotka snímača hladiny nie je podporovaná. Použite dĺžku, percentá alebo objem.",
         "stop_level_zero": "Hladina vypnutia musí byť nad nulou, inak by čerpadlo mohlo bežať nasucho.",
-        "start_too_low": "Musí byť aspoň hladina vypnutia plus najmenší rozostup."
+        "start_too_low": "Musí byť aspoň hladina vypnutia plus najmenší rozostup.",
+        "flow_unit": "Jednotka senzora prietoku nie je podporovaná. Použite napríklad L/min, L/h alebo m³/h.",
+        "total_unit": "Jednotka senzora celkového množstva vody nie je podporovaná. Použite napríklad L alebo m³.",
+        "power_unit": "Jednotka senzora príkonu nie je podporovaná. Použite W alebo kW."
       },
       "abort": {
         "reconfigure_successful": "Zmeny sú uložené.",
