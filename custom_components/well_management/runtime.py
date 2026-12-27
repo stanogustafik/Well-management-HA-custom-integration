@@ -44,6 +44,7 @@ from homeassistant.util.unit_conversion import (
 from . import const as c
 from .alarm import Alarm
 from .gauge import Gauge, Reading, Side, Signal, judge
+from .irrigation import OPEN_STATES, Irrigation
 from .logic import (
     Control,
     Decision,
@@ -65,7 +66,6 @@ TICK = timedelta(seconds=10)
 # A float that only bobs for a moment must not close the valves.
 EMPTY_CONFIRM = timedelta(seconds=10)
 CLOSE_AGAIN = timedelta(seconds=60)
-OPEN_STATES = (STATE_ON, "open", "opening")
 # Rare writes spare the storage; important changes are saved at once.
 SAVE_DELAY = 300
 SAVE_NOW = 1
@@ -713,6 +713,9 @@ class System:
         self.close_consumers = False
         self._empty_since: datetime | None = None
         self._closed_at: dict[str, datetime] = {}
+        self.irrigation: Irrigation | None = None
+        # Kept while irrigation is turned off in the dialog.
+        self._saved_irrigation: dict[str, Any] = {}
 
     @property
     def source(self) -> Place:
@@ -722,9 +725,13 @@ class System:
     @property
     def consumers_locked(self) -> bool:
         """Return whether consumers are being kept closed."""
+        return self.close_consumers and self.is_dry
+
+    @property
+    def is_dry(self) -> bool:
+        """Return whether the garden has been without water for a moment."""
         return (
-            self.close_consumers
-            and self._empty_since is not None
+            self._empty_since is not None
             and dt_util.now() - self._empty_since >= EMPTY_CONFIRM
         )
 
@@ -772,6 +779,10 @@ class System:
             self.wells.append(well)
             if self.reservoir:
                 self.reservoir.wells.append(well)
+        self._saved_irrigation = saved.get(c.CONF_IRRIGATION, {})
+        irrigation = data.get(c.CONF_IRRIGATION, {})
+        if self.consumers and irrigation.get(c.CONF_USE):
+            self.irrigation = Irrigation(self, irrigation, self._saved_irrigation)
 
     @callback
     def async_start(self) -> None:
@@ -784,6 +795,8 @@ class System:
                 for part in (*self.places, *self.pumps)
                 for source in part.sources
             } | {*self.consumers}
+            if self.irrigation:
+                sources |= {*self.irrigation.sources}
             self.entry.async_on_unload(
                 async_track_state_change_event(self.hass, sources, self._changed)
             )
@@ -836,6 +849,8 @@ class System:
         for place in self.places:
             place.update_alarm()
         self._protect_consumers(now)
+        if self.irrigation:
+            urgent |= self.irrigation.update(now)
         self._save(urgent)
         for listener in list(self._listeners):
             listener()
@@ -859,21 +874,34 @@ class System:
             if last and now - last < CLOSE_AGAIN:
                 continue
             self._closed_at[entity_id] = now
-            self.entry.async_create_task(self.hass, self._async_close(entity_id))
+            self.entry.async_create_task(
+                self.hass, self.async_move_valve(entity_id, False)
+            )
 
-    async def _async_close(self, entity_id: str) -> None:
-        _LOGGER.info("%s is empty: closing %s", self.name(self.source), entity_id)
+    async def async_move_valve(self, entity_id: str, to_open: bool) -> None:
+        """Open or close a consumer."""
+        _LOGGER.info("%s %s", "Opening" if to_open else "Closing", entity_id)
         domain = entity_id.split(".")[0]
+        if domain == "valve":
+            service = "open_valve" if to_open else "close_valve"
+        else:
+            service = "turn_on" if to_open else "turn_off"
         try:
             await self.hass.services.async_call(
                 domain,
-                "close_valve" if domain == "valve" else "turn_off",
+                service,
                 {ATTR_ENTITY_ID: entity_id},
                 blocking=True,
             )
         except HomeAssistantError as err:
-            # It is tried again as long as the consumer is open.
+            # It is tried again until the consumer obeys.
             _LOGGER.warning("%s did not respond: %s", entity_id, err)
+
+    @callback
+    def changed(self) -> None:
+        """Save and act on something that the user has changed."""
+        self._save(urgent=True)
+        self.async_update()
 
     @callback
     def async_set_alarm(self, place: Place, key: str, value: Any) -> None:
@@ -916,7 +944,13 @@ class System:
             _LOGGER.warning("%s did not respond: %s", pump.switch, err)
 
     @callback
-    def _issue(self, issue_id: str, text: str | None, place: Place) -> None:
+    def issue(
+        self,
+        issue_id: str,
+        text: str | None,
+        placeholders: dict[str, str] | None = None,
+    ) -> None:
+        """Raise an issue, or clear it if there is no text."""
         issue_id = f"{self.entry.entry_id}_{issue_id}"
         if text is None:
             ir.async_delete_issue(self.hass, c.DOMAIN, issue_id)
@@ -928,7 +962,7 @@ class System:
             is_fixable=False,
             severity=ir.IssueSeverity.ERROR,
             translation_key=text,
-            translation_placeholders={"name": self.name(place)},
+            translation_placeholders=placeholders,
         )
 
     @callback
@@ -936,7 +970,7 @@ class System:
         fault = pump.logic.state.fault
         active = pump.settings.control is Control.ACTIVE
         text = f"fault_{fault}" if fault and active else None
-        self._issue(f"fault_{pump.key}", text, pump.place)
+        self.issue(f"fault_{pump.key}", text, {"name": self.name(pump.place)})
 
     @callback
     def _update_conflict(self, place: Place) -> None:
@@ -945,7 +979,7 @@ class System:
         if suspects:
             text = suspects[0] if len(suspects) == 1 else "unknown"
             text = f"conflict_{place.kind}_{text}"
-        self._issue(f"conflict_{place.key}", text, place)
+        self.issue(f"conflict_{place.key}", text, {"name": self.name(place)})
 
     @callback
     def async_set(self, pump: Pump, key: str, value: Any) -> None:
@@ -1001,6 +1035,9 @@ class System:
             for place in self.places
         }
         data["close_consumers"] = self.close_consumers
+        if self.irrigation:
+            self._saved_irrigation = self.irrigation.as_dict()
+        data[c.CONF_IRRIGATION] = self._saved_irrigation
         if self.reservoir:
             data[self.reservoir.key]["balance"] = self.reservoir.balance.as_dict()
         return data | {f"pump_{pump.key}": pump.as_dict() for pump in self.pumps}
@@ -1008,6 +1045,8 @@ class System:
     async def async_shutdown(self) -> None:
         """Leave no pump running that needs supervision."""
         self._stopped = True
+        if self.irrigation:
+            await self.irrigation.async_shutdown()
         for pump in self.pumps:
             settings = pump.settings
             guard = settings.purpose is Purpose.GUARD

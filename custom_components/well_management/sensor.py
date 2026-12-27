@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
 from homeassistant.components.sensor import (
@@ -12,12 +13,17 @@ from homeassistant.components.sensor import (
     SensorEntityDescription,
     SensorStateClass,
 )
-from homeassistant.const import UnitOfLength, UnitOfVolume, UnitOfVolumeFlowRate
+from homeassistant.const import (
+    MATCH_ALL,
+    UnitOfLength,
+    UnitOfVolume,
+    UnitOfVolumeFlowRate,
+)
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import const as c
-from .entity import PlaceEntity, PumpEntity, subentry_of
+from .entity import IrrigationEntity, PlaceEntity, PumpEntity, subentry_of
 from .gauge import Signal
 from .logic import ReservoirState, Status, Strategy
 from .runtime import Place, Pump, Reservoir, System, Well, WellManagementConfigEntry
@@ -141,6 +147,13 @@ async def async_setup_entry(
             if WATER_TODAY.exists(pump):
                 entities.append(PumpSensor(system, pump, WATER_TODAY))
         async_add_entities(entities)
+    if system.irrigation:
+        async_add_entities(
+            [
+                IrrigationSensor(system.irrigation, "irrigation"),
+                NextStart(system.irrigation, "next_start"),
+            ]
+        )
 
 
 class PlaceSensor[T: Place](PlaceEntity, SensorEntity):
@@ -266,3 +279,38 @@ class ReservoirStateSensor(PlaceEntity, SensorEntity):
             "volume": self.place.volume,
             "usable": self.place.usable,
         }
+
+
+class IrrigationSensor(IrrigationEntity, SensorEntity):
+    """Tells what the irrigation does, and carries the plan for the card."""
+
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = ["off", "ready", "watering"]
+    _unrecorded_attributes = frozenset({MATCH_ALL})
+
+    @property
+    def native_value(self) -> str:
+        """Return the state."""
+        if self.irrigation.runs:
+            return "watering"
+        return "ready" if self.irrigation.options.enabled else "off"
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Return the plan."""
+        return {
+            "system_id": self.irrigation.system.entry.entry_id,
+            **self.irrigation.describe(),
+        }
+
+
+class NextStart(IrrigationEntity, SensorEntity):
+    """Tells when the next program starts."""
+
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+
+    @property
+    def native_value(self) -> datetime | None:
+        """Return the time."""
+        upcoming = self.irrigation.upcoming
+        return upcoming[1] if upcoming else None

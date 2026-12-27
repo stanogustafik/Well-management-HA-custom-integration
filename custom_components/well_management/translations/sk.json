@@ -15,7 +15,8 @@
           "change_well": "Studňa",
           "change_reservoir": "Nádrž",
           "change_outlet": "Čerpadlo za nádržou",
-          "change_consumers": "Zavlažovače a ventily"
+          "change_consumers": "Zavlažovače a ventily",
+          "change_irrigation": "Závlaha"
         }
       },
       "well": {
@@ -225,6 +226,22 @@
         "data_description": {
           "consumers": "Spínače, ventily alebo pomocníci. Nevyberajte spínač čerpadla."
         }
+      },
+      "irrigation": {
+        "title": "Závlaha",
+        "description": "Nepovinné. Integrácia vie polievať záhradu podľa týždenného plánu. Plán vytvoríte na karte závlahy. Skôr než to zapnete, vypnite iné rozvrhy pre tie isté ventily.",
+        "data": {
+          "use": "Polievať podľa plánu",
+          "rain": "Snímač dažďa",
+          "wet": "Snímač vlhkosti pôdy alebo dažďový spínač",
+          "weather": "Predpoveď počasia"
+        },
+        "data_description": {
+          "use": "Po vypnutí sa plán zachová.",
+          "rain": "Zapnutý, keď prší, alebo intenzita dažďa. Môže zabrániť spusteniu a zastaviť polievanie.",
+          "wet": "Napríklad Rain Bird. Kým je zapnutý, polievanie sa nespustí.",
+          "weather": "Aby sa pred silným dažďom nepolievalo. Služba musí predpovedať množstvo zrážok."
+        }
       }
     },
     "error": {
@@ -408,6 +425,17 @@
         "on": "Zapnuté (Problém)",
         "off": "Vypnuté (OK)"
       }
+    },
+    "weekday": {
+      "options": {
+        "mon": "Pondelok",
+        "tue": "Utorok",
+        "wed": "Streda",
+        "thu": "Štvrtok",
+        "fri": "Piatok",
+        "sat": "Sobota",
+        "sun": "Nedeľa"
+      }
     }
   },
   "entity": {
@@ -494,6 +522,17 @@
       },
       "outlet_water_today": {
         "name": "Odobratá voda dnes"
+      },
+      "irrigation": {
+        "name": "Závlaha",
+        "state": {
+          "off": "Vypnutá",
+          "ready": "Pripravená",
+          "watering": "Polieva"
+        }
+      },
+      "next_start": {
+        "name": "Najbližšie polievanie"
       }
     },
     "binary_sensor": {
@@ -560,6 +599,15 @@
       },
       "alarm_volume": {
         "name": "Alarm pod"
+      },
+      "forecast_hours": {
+        "name": "Sledovať dážď dopredu"
+      },
+      "forecast_rain": {
+        "name": "Silný dážď od"
+      },
+      "capacity": {
+        "name": "Prietok, ktorý čerpadlo zvládne"
       }
     },
     "time": {
@@ -576,6 +624,9 @@
       },
       "outlet_reset_fault": {
         "name": "Zrušiť poruchu výstupného čerpadla"
+      },
+      "stop": {
+        "name": "Zastaviť polievanie"
       }
     },
     "switch": {
@@ -593,6 +644,24 @@
       },
       "close_consumers": {
         "name": "Zatvoriť spotrebiče bez vody"
+      },
+      "enabled": {
+        "name": "Polievať podľa plánu"
+      },
+      "check_water": {
+        "name": "Nespustiť, keď nestačí voda"
+      },
+      "skip_rain": {
+        "name": "Nespustiť, keď prší"
+      },
+      "stop_rain": {
+        "name": "Zastaviť, keď začne pršať"
+      },
+      "skip_wet": {
+        "name": "Nespustiť, keď je pôda vlhká"
+      },
+      "skip_forecast": {
+        "name": "Nespustiť pred silným dažďom"
       }
     }
   },
@@ -602,6 +671,21 @@
     },
     "last_sensor": {
       "message": "Tento snímač sa nedá ignorovať, lebo čerpadlo by už nič nechránilo."
+    },
+    "unknown_program": {
+      "message": "Tento program už neexistuje."
+    },
+    "unknown_zone": {
+      "message": "{zone} nie je medzi zavlažovačmi a ventilmi tohto systému."
+    },
+    "no_zones": {
+      "message": "Tento program nič nepolieva. Zadajte minúty aspoň jednej zóne."
+    },
+    "no_water": {
+      "message": "Nie je dostupná voda."
+    },
+    "no_irrigation": {
+      "message": "Závlaha nie je pre tento systém nastavená."
     }
   },
   "issues": {
@@ -648,6 +732,10 @@
     "conflict_reservoir_unknown": {
       "title": "{name}: snímače hladiny si odporujú",
       "description": "Aspoň jeden z nich je chybný, ale nedá sa určiť ktorý. Zatiaľ platí bezpečnejší údaj. Skontrolujte ich. Ak viete, ktorý je pokazený, môžete ho vyradiť prepínačom „Ignorovať“."
+    },
+    "valve_stuck": {
+      "title": "{valve} sa nezatvára",
+      "description": "Polievanie skončilo, ale ventil je zrejme stále otvorený. Zatvorte ho ručne a skontrolujte ho. Integrácia to skúša ďalej."
     }
   },
   "device": {
@@ -656,6 +744,129 @@
     },
     "reservoir": {
       "name": "{name} – nádrž"
+    },
+    "irrigation": {
+      "name": "{name} – závlaha"
+    }
+  },
+  "services": {
+    "save_program": {
+      "name": "Uložiť program závlahy",
+      "description": "Pridá program alebo nahradí existujúci.",
+      "fields": {
+        "config_entry": {
+          "name": "Systém",
+          "description": "Vodný systém."
+        },
+        "program": {
+          "name": "Program",
+          "description": "Identifikátor programu, ktorý sa má nahradiť. Pre nový program nechajte prázdne."
+        },
+        "name": {
+          "name": "Názov",
+          "description": "Názov programu."
+        },
+        "start": {
+          "name": "Začiatok",
+          "description": "Kedy sa spustí prvá zóna."
+        },
+        "days": {
+          "name": "Dni",
+          "description": "Dni v týždni."
+        },
+        "zones": {
+          "name": "Zóny",
+          "description": "Zoznam zón s entity_id, minutes a order. Zóny s rovnakým poradím idú naraz."
+        }
+      }
+    },
+    "delete_program": {
+      "name": "Odstrániť program závlahy",
+      "description": "Odstráni program, a ak práve beží, zastaví ho.",
+      "fields": {
+        "config_entry": {
+          "name": "Systém",
+          "description": "Vodný systém."
+        },
+        "program": {
+          "name": "Program",
+          "description": "Identifikátor programu z atribútov snímača závlahy."
+        }
+      }
+    },
+    "run_program": {
+      "name": "Spustiť program závlahy",
+      "description": "Spustí program hneď, bez ohľadu na počasie.",
+      "fields": {
+        "config_entry": {
+          "name": "Systém",
+          "description": "Vodný systém."
+        },
+        "program": {
+          "name": "Program",
+          "description": "Identifikátor programu z atribútov snímača závlahy."
+        }
+      }
+    },
+    "stop_irrigation": {
+      "name": "Zastaviť závlahu",
+      "description": "Zastaví všetky bežiace programy.",
+      "fields": {
+        "config_entry": {
+          "name": "Systém",
+          "description": "Vodný systém."
+        }
+      }
+    },
+    "next_step": {
+      "name": "Ďalšia zóna",
+      "description": "Ukončí súčasné zóny a pokračuje ďalšími.",
+      "fields": {
+        "config_entry": {
+          "name": "Systém",
+          "description": "Vodný systém."
+        }
+      }
+    },
+    "skip_program": {
+      "name": "Vynechať program závlahy",
+      "description": "Vynechá program v jeden deň alebo to vráti späť.",
+      "fields": {
+        "config_entry": {
+          "name": "Systém",
+          "description": "Vodný systém."
+        },
+        "program": {
+          "name": "Program",
+          "description": "Identifikátor programu z atribútov snímača závlahy."
+        },
+        "date": {
+          "name": "Dátum",
+          "description": "Deň."
+        },
+        "skip": {
+          "name": "Vynechať",
+          "description": "Vypnutím vynechanie zrušíte."
+        }
+      }
+    },
+    "set_flow": {
+      "name": "Nastaviť prietok zóny",
+      "description": "Zadá, koľko vody zóna potrebuje. Inak sa to integrácia naučí.",
+      "fields": {
+        "config_entry": {
+          "name": "Systém",
+          "description": "Vodný systém."
+        },
+        "zone": {
+          "name": "Zóna",
+          "description": "Zavlažovač alebo ventil."
+        },
+        "flow": {
+          "name": "Prietok",
+          "description": "Nechajte prázdne, ak sa má použiť naučená hodnota."
+        }
+      }
     }
   }
 }

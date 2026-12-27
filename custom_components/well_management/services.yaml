@@ -1,0 +1,105 @@
+save_program:
+  fields:
+    config_entry:
+      required: true
+      selector:
+        config_entry:
+          integration: well_management
+    program:
+      selector:
+        text:
+    name:
+      required: true
+      selector:
+        text:
+    start:
+      required: true
+      selector:
+        time:
+    days:
+      required: true
+      selector:
+        select:
+          multiple: true
+          translation_key: weekday
+          options: [mon, tue, wed, thu, fri, sat, sun]
+    zones:
+      required: true
+      example: '[{"entity_id": "valve.lawn", "minutes": 20, "order": 1}]'
+      selector:
+        object:
+delete_program:
+  fields:
+    config_entry:
+      required: true
+      selector:
+        config_entry:
+          integration: well_management
+    program:
+      required: true
+      selector:
+        text:
+run_program:
+  fields:
+    config_entry:
+      required: true
+      selector:
+        config_entry:
+          integration: well_management
+    program:
+      required: true
+      selector:
+        text:
+stop_irrigation:
+  fields:
+    config_entry:
+      required: true
+      selector:
+        config_entry:
+          integration: well_management
+next_step:
+  fields:
+    config_entry:
+      required: true
+      selector:
+        config_entry:
+          integration: well_management
+skip_program:
+  fields:
+    config_entry:
+      required: true
+      selector:
+        config_entry:
+          integration: well_management
+    program:
+      required: true
+      selector:
+        text:
+    date:
+      required: true
+      selector:
+        date:
+    skip:
+      default: true
+      selector:
+        boolean:
+set_flow:
+  fields:
+    config_entry:
+      required: true
+      selector:
+        config_entry:
+          integration: well_management
+    zone:
+      required: true
+      selector:
+        entity:
+          domain: [switch, valve, input_boolean]
+    flow:
+      selector:
+        number:
+          min: 0
+          max: 1000
+          step: 0.1
+          mode: box
+          unit_of_measurement: L/min

@@ -70,8 +70,12 @@ async def test_well_with_reservoir(hass):
     result = await answer(hass, result, {"consumers": ["input_boolean.pump"]})
     assert result["errors"] == {"base": "consumer_is_pump"}
     result = await answer(hass, result, {"consumers": ["valve.lawn"]})
+    assert result["step_id"] == "irrigation"
+    irrigation = {"use": True, "rain": "binary_sensor.rain", "weather": "weather.home"}
+    result = await answer(hass, result, irrigation)
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["data"] == {
+        "irrigation": irrigation,
         "consumers": ["valve.lawn"],
         "type": "well_reservoir",
         "well": WELL,
@@ -270,6 +274,19 @@ async def test_consumers_can_be_changed_later(hass, entry):  # noqa: F811
         result = await answer(hass, result, menu, answers)
         assert result["reason"] == "reconfigure_successful"
         assert entry.runtime_data.consumers == stored
+
+
+async def test_irrigation_can_be_changed_later(hass, entry):  # noqa: F811
+    result = await entry.start_reconfigure_flow(hass)
+    assert "change_irrigation" not in result["menu_options"]
+    menu = {"next_step_id": "change_consumers"}
+    await answer(hass, result, menu, {"consumers": ["switch.a"]})
+    for use in (True, False):
+        result = await entry.start_reconfigure_flow(hass)
+        menu = {"next_step_id": "change_irrigation"}
+        result = await answer(hass, result, menu, {"use": use})
+        assert result["reason"] == "reconfigure_successful"
+        assert bool(entry.runtime_data.irrigation) is use
 
 
 async def test_additional_well(hass, entry):  # noqa: F811

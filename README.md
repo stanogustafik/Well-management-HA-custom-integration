@@ -112,6 +112,36 @@ Choose the water consumers in the dialog. If you turn on **Close consumers when 
 - It opens nothing again when the water is back.
 - It does nothing while the level sensors contradict each other or are unavailable.
 
+## Irrigation
+
+If you have chosen consumers, the integration can water them by a weekly plan. Turn it on in the dialog under **Reconfigure → Irrigation**, and make the plan on the irrigation card.
+
+> [!IMPORTANT]
+> Turn off other schedules for the same valves first. Two controllers must not use the same valve.
+
+A program has a start time, days, and minutes for each zone. Zones run one after another. Zones with the same number in the order run together.
+
+| Condition | What happens |
+| --- | --- |
+| It rains | The program does not start |
+| It starts to rain | The running program stops, and the rest is left out |
+| The soil moisture or rain switch is on | The program does not start |
+| Heavy rain is forecast within the chosen hours | The program does not start |
+| The stored water is less than the program needs | The program does not start |
+| The water runs out | The running program stops |
+
+Each condition can be turned off. The last two belong together.
+
+- A sensor or forecast that is unavailable prevents nothing.
+- The forecast service has to tell the amount of rain, not only its probability.
+- A program that you start by hand ignores the weather. It stops at the next rain.
+- If you close a valve by hand, the integration does not open it again in that program. Valves that you open yourself are left alone, unless a program uses them.
+- A start that was missed by more than five minutes is left out.
+- The integration learns the flow of a zone while the zone runs alone for more than a minute. You can also enter it on the card.
+- The integration opens valves in every **Control** mode, including **Monitor only**, because that setting is only about the pumps.
+
+When Home Assistant shuts down or the integration is reloaded, the valves it has opened are closed. After a crash they are closed at the next start. Until then nothing closes them, so set a time limit in the valve itself if it has one.
+
 ## Stored water
 
 The stored volume is counted from the water flowing in and out, so it needs a meter on both sides. The floats correct it. Until one of them has been reached, or after a meter was unavailable for a long time, the value is unknown. With a numeric sensor the litres come from the level instead. If rain also flows in, only a numeric sensor can tell the litres.
@@ -124,4 +154,4 @@ pytest
 ruff check .
 ```
 
-The pump rules are in `logic.py` and the sensor checks in `gauge.py`. Neither depends on Home Assistant. The background is described in the [design document](https://github.com/stanogustafik/garden-well-ha-lovelace-card/blob/main/docs/DESIGN.md).
+The pump rules are in `logic.py` and the sensor checks in `gauge.py`, the irrigation plan is in `schedule.py`. None depends on Home Assistant. The background is described in the [design document](https://github.com/stanogustafik/garden-well-ha-lovelace-card/blob/main/docs/DESIGN.md).

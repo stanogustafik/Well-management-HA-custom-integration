@@ -10,8 +10,8 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import DOMAIN
-from .entity import PlaceEntity, subentry_of
+from .const import CONF_RAIN, CONF_WEATHER, CONF_WET, DOMAIN
+from .entity import IrrigationEntity, PlaceEntity, subentry_of
 from .gauge import Signal
 from .runtime import Place, System, WellManagementConfigEntry
 
@@ -36,6 +36,13 @@ async def async_setup_entry(
         if place is system.source and place.signals and system.consumers:
             entities.append(CloseConsumers(system, place, "close_consumers"))
         async_add_entities(entities, config_subentry_id=subentry_of(system, place))
+    if irrigation := system.irrigation:
+        config = irrigation.config
+        keys = ["enabled", "check_water"]
+        keys += ["skip_rain", "stop_rain"] if config.get(CONF_RAIN) else []
+        keys += ["skip_wet"] if config.get(CONF_WET) else []
+        keys += ["skip_forecast"] if config.get(CONF_WEATHER) else []
+        async_add_entities(IrrigationSwitch(irrigation, key) for key in keys)
 
 
 class IgnoreSensor(PlaceEntity, SwitchEntity):
@@ -102,3 +109,22 @@ class CloseConsumers(PlaceEntity, SwitchEntity):
     async def async_turn_off(self, **kwargs: Any) -> None:
         """Leave consumers alone."""
         self.system.async_set_close_consumers(False)
+
+
+class IrrigationSwitch(IrrigationEntity, SwitchEntity):
+    """Turns the irrigation or one of its conditions on and off."""
+
+    _attr_entity_category = EntityCategory.CONFIG
+
+    @property
+    def is_on(self) -> bool:
+        """Return the option."""
+        return getattr(self.irrigation.options, self.key)
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        """Turn the option on."""
+        self.irrigation.set_option(self.key, True)
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        """Turn the option off."""
+        self.irrigation.set_option(self.key, False)

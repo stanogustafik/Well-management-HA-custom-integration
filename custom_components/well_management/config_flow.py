@@ -110,6 +110,7 @@ class _Form:
 
 FLOAT = ["binary_sensor", "input_boolean"]
 SWITCH = ["switch", "input_boolean"]
+WEATHER = "weather"
 CONSUMER = ["switch", "valve", "input_boolean"]
 STATES = [STATE_ON, STATE_OFF]
 
@@ -418,19 +419,23 @@ class WellManagementConfigFlow(_WellSteps, ConfigFlow, domain=c.DOMAIN):
         """Ask which part to change."""
         self._data = dict(self._get_reconfigure_entry().data)
         menu = {
-            c.SystemType.WELL: ["change_well", "change_consumers"],
+            c.SystemType.WELL: ["change_well", "change_consumers", "change_irrigation"],
             c.SystemType.WELL_RESERVOIR: [
                 "change_well",
                 "change_reservoir",
                 "change_outlet",
                 "change_consumers",
+                "change_irrigation",
             ],
             c.SystemType.RAIN: [
                 "change_reservoir",
                 "change_outlet",
                 "change_consumers",
+                "change_irrigation",
             ],
         }[self._data[c.CONF_TYPE]]
+        if not self._data.get(c.CONF_CONSUMERS):
+            menu.remove("change_irrigation")
         return self.async_show_menu(step_id="reconfigure", menu_options=menu)
 
     async def async_step_change_well(
@@ -459,6 +464,12 @@ class WellManagementConfigFlow(_WellSteps, ConfigFlow, domain=c.DOMAIN):
     ) -> ConfigFlowResult:
         """Change the consumers."""
         return await self.async_step_consumers()
+
+    async def async_step_change_irrigation(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Change the irrigation."""
+        return await self.async_step_irrigation()
 
     def _live_pump(self) -> Pump | None:
         if not self._changing:
@@ -590,7 +601,9 @@ class WellManagementConfigFlow(_WellSteps, ConfigFlow, domain=c.DOMAIN):
             pumps = {part.get(c.CONF_PUMP, {}).get(c.CONF_SWITCH) for part in parts}
             if not pumps & {*user_input.get(c.CONF_CONSUMERS, [])}:
                 self._data[c.CONF_CONSUMERS] = user_input.get(c.CONF_CONSUMERS, [])
-                return self._finish()
+                if self._changing or not self._data[c.CONF_CONSUMERS]:
+                    return self._finish()
+                return await self.async_step_irrigation()
             error, values = "consumer_is_pump", user_input
         config = EntitySelectorConfig(domain=CONSUMER, multiple=True)
         schema = {_Form(values).optional(c.CONF_CONSUMERS): EntitySelector(config)}
@@ -599,6 +612,33 @@ class WellManagementConfigFlow(_WellSteps, ConfigFlow, domain=c.DOMAIN):
             data_schema=vol.Schema(schema),
             description_placeholders=self._step("consumers"),
             errors={"base": error} if error else {},
+        )
+
+    async def async_step_irrigation(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Ask whether to water by a plan, and what tells the weather."""
+        if user_input is not None:
+            self._data[c.CONF_IRRIGATION] = user_input
+            return self._finish()
+        form = _Form(self._data.get(c.CONF_IRRIGATION, {}))
+        rain = EntitySelector(
+            EntitySelectorConfig(
+                filter=[
+                    {"domain": FLOAT},
+                    # Not the total of the day, which stays above zero after the rain.
+                    {"domain": "sensor", "device_class": "precipitation_intensity"},
+                ]
+            )
+        )
+        schema = {
+            form.required(c.CONF_USE, False): BooleanSelector(),
+            form.optional(c.CONF_RAIN): rain,
+            form.optional(c.CONF_WET): _entity(FLOAT),
+            form.optional(c.CONF_WEATHER): _entity(WEATHER),
+        }
+        return self.async_show_form(
+            step_id="irrigation", data_schema=vol.Schema(schema)
         )
 
     def _finish(self) -> ConfigFlowResult:

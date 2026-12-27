@@ -104,6 +104,36 @@ Studňa aj nádrž majú vlastný senzor **Málo vody**. Karta vtedy zobrazí vo
 - Studňa ho spustí, keď je spodný plavák nasucho alebo keď sa hladina priblíži k hladine vypnutia (na začiatku na 0,1 m). Slabá studňa, ktorá sa v každom cykle vyčerpá, ho preto môže spustiť zakaždým.
 - Ak alarm nechcete, vypnite **Alarm pri nedostatku vody**. Dá sa to pre každé miesto zvlášť.
 
+## Závlaha
+
+Ak ste vybrali spotrebiče, integrácia ich vie polievať podľa týždenného plánu. Zapnete ju v zmene konfigurácie v časti **Závlaha** a plán vytvoríte na karte závlahy.
+
+> [!IMPORTANT]
+> Najprv vypnite iné rozvrhy pre tie isté ventily. Jeden ventil nesmú ovládať dvaja.
+
+Program má čas začiatku, dni a minúty pre každú zónu. Zóny idú po sebe. Zóny s rovnakým číslom poradia idú naraz.
+
+| Podmienka | Čo sa stane |
+| --- | --- |
+| Prší | Program sa nespustí |
+| Začne pršať | Bežiaci program sa zastaví a zvyšok sa vynechá |
+| Snímač vlhkosti pôdy alebo dažďový spínač je zapnutý | Program sa nespustí |
+| Do zvoleného počtu hodín sa čaká silný dážď | Program sa nespustí |
+| Zásoba vody je menšia, než program potrebuje | Program sa nespustí |
+| Voda sa minie | Bežiaci program sa zastaví |
+
+Každá podmienka sa dá vypnúť. Posledné dve patria k sebe.
+
+- Nedostupný snímač alebo predpoveď ničomu nebráni.
+- Služba s predpoveďou musí uvádzať množstvo zrážok, nielen pravdepodobnosť.
+- Program spustený ručne neberie ohľad na počasie. Zastaví ho až ďalší dážď.
+- Ak ventil zatvoríte ručne, integrácia ho v tom programe znova neotvorí. Ventily, ktoré otvoríte sami, nechá tak, ak ich nepoužíva niektorý program.
+- Spustenie zmeškané o viac než päť minút sa vynechá.
+- Prietok zóny sa integrácia naučí, keď zóna beží sama dlhšie než minútu. Na karte ho môžete aj zadať.
+- Integrácia otvára ventily v každom režime **Ovládania**, aj pri voľbe **Len sleduje**, lebo tá sa týka len čerpadiel.
+
+Pri vypnutí Home Assistanta alebo opätovnom načítaní integrácie sa ventily, ktoré otvorila, zatvoria. Po páde sa zatvoria pri ďalšom spustení. Dovtedy ich nič nezatvorí, preto si vo ventile nastavte časový limit, ak ho má.
+
 ## Zavlažovače a ventily
 
 Spotrebiče vody vyberiete v sprievodcovi. Ak zapnete **Zatvoriť spotrebiče bez vody**, integrácia ich zatvorí, keď je nádrž desať sekúnd prázdna, a zatvorí ich znova, ak ich medzitým niečo otvorí. Studňa bez nádrže sa považuje za prázdnu pri hladine vypnutia alebo keď je spodný plavák nasucho.

@@ -34,6 +34,13 @@ CONF_SETTINGS = "settings"
 # Sprinklers and valves behind the pump that serves the garden
 CONF_CONSUMERS = "consumers"
 
+# Irrigation
+CONF_IRRIGATION = "irrigation"
+CONF_USE = "use"
+CONF_RAIN = "rain"
+CONF_WET = "wet"
+CONF_WEATHER = "weather"
+
 # Gauge
 CONF_LEVEL = "level"
 CONF_LEVEL_TYPE = "level_type"
@@ -117,6 +124,12 @@ ALARM_MARGIN = Tunable(0.1, 0, 50, 0.01, "m")
 ALARM_BAND = 0.1
 ALARM_PERCENT = 10
 ALARM_BAND_PERCENT = 3
+
+IRRIGATION: dict[str, Tunable] = {
+    "forecast_hours": Tunable(12, 1, 72, 1, "h"),
+    "forecast_rain": Tunable(5, 0.5, 100, 0.5, "mm"),
+    "capacity": Tunable(0, 0, 1000, 1, "L/min"),
+}
 
 # How far a reservoir has to recover before its pump may run again.
 RESUME_PERCENT = 10

@@ -15,7 +15,8 @@
           "change_well": "Well",
           "change_reservoir": "Reservoir",
           "change_outlet": "Pump behind the reservoir",
-          "change_consumers": "Sprinklers and valves"
+          "change_consumers": "Sprinklers and valves",
+          "change_irrigation": "Irrigation"
         }
       },
       "well": {
@@ -225,6 +226,22 @@
         "data_description": {
           "consumers": "Switches, valves or helpers. Do not choose the switch of a pump."
         }
+      },
+      "irrigation": {
+        "title": "Irrigation",
+        "description": "Optional. The integration can water your garden by a weekly plan. You make the plan on the irrigation card. Before you turn this on, turn off other schedules for the same valves.",
+        "data": {
+          "use": "Water by a plan",
+          "rain": "Rain sensor",
+          "wet": "Soil moisture or rain switch",
+          "weather": "Weather forecast"
+        },
+        "data_description": {
+          "use": "Turning this off keeps your plan.",
+          "rain": "On while it rains, or the intensity of the rain. It can prevent a start and stop watering.",
+          "wet": "For example Rain Bird. While it is on, watering does not start.",
+          "weather": "Used to skip watering before heavy rain. The service has to forecast the amount of rain."
+        }
       }
     },
     "error": {
@@ -408,6 +425,17 @@
         "on": "On (Problem)",
         "off": "Off (OK)"
       }
+    },
+    "weekday": {
+      "options": {
+        "mon": "Monday",
+        "tue": "Tuesday",
+        "wed": "Wednesday",
+        "thu": "Thursday",
+        "fri": "Friday",
+        "sat": "Saturday",
+        "sun": "Sunday"
+      }
     }
   },
   "entity": {
@@ -494,6 +522,17 @@
       },
       "outlet_water_today": {
         "name": "Outlet water today"
+      },
+      "irrigation": {
+        "name": "Irrigation",
+        "state": {
+          "off": "Off",
+          "ready": "Ready",
+          "watering": "Watering"
+        }
+      },
+      "next_start": {
+        "name": "Next watering"
       }
     },
     "binary_sensor": {
@@ -560,6 +599,15 @@
       },
       "alarm_volume": {
         "name": "Alarm below"
+      },
+      "forecast_hours": {
+        "name": "Look ahead for rain"
+      },
+      "forecast_rain": {
+        "name": "Heavy rain from"
+      },
+      "capacity": {
+        "name": "Flow the pump can deliver"
       }
     },
     "time": {
@@ -576,6 +624,9 @@
       },
       "outlet_reset_fault": {
         "name": "Reset outlet pump fault"
+      },
+      "stop": {
+        "name": "Stop watering"
       }
     },
     "switch": {
@@ -593,6 +644,24 @@
       },
       "close_consumers": {
         "name": "Close consumers when empty"
+      },
+      "enabled": {
+        "name": "Water by the plan"
+      },
+      "check_water": {
+        "name": "Do not start without enough water"
+      },
+      "skip_rain": {
+        "name": "Do not start while it rains"
+      },
+      "stop_rain": {
+        "name": "Stop when it starts to rain"
+      },
+      "skip_wet": {
+        "name": "Do not start while the soil is wet"
+      },
+      "skip_forecast": {
+        "name": "Do not start before heavy rain"
       }
     }
   },
@@ -602,6 +671,21 @@
     },
     "last_sensor": {
       "message": "This sensor cannot be ignored, because nothing else would protect the pump."
+    },
+    "unknown_program": {
+      "message": "This program does not exist any more."
+    },
+    "unknown_zone": {
+      "message": "{zone} is not among the sprinklers and valves of this system."
+    },
+    "no_zones": {
+      "message": "This program waters nothing. Give at least one zone some minutes."
+    },
+    "no_water": {
+      "message": "There is no water to use."
+    },
+    "no_irrigation": {
+      "message": "Irrigation is not set up for this system."
     }
   },
   "issues": {
@@ -648,6 +732,10 @@
     "conflict_reservoir_unknown": {
       "title": "{name}: the level sensors contradict each other",
       "description": "At least one of them is wrong, but it cannot be told which. Meanwhile the safer reading applies. Check them. If you know which one is broken, you can leave it out with its \"Ignore\" switch."
+    },
+    "valve_stuck": {
+      "title": "{valve} does not close",
+      "description": "Watering has ended, but the valve still seems to be open. Close it by hand and check it. The integration keeps trying."
     }
   },
   "device": {
@@ -656,6 +744,129 @@
     },
     "reservoir": {
       "name": "{name} reservoir"
+    },
+    "irrigation": {
+      "name": "{name} irrigation"
+    }
+  },
+  "services": {
+    "save_program": {
+      "name": "Save irrigation program",
+      "description": "Adds a program, or replaces an existing one.",
+      "fields": {
+        "config_entry": {
+          "name": "System",
+          "description": "The water system."
+        },
+        "program": {
+          "name": "Program",
+          "description": "The id of the program to replace. Leave it out to add a new one."
+        },
+        "name": {
+          "name": "Name",
+          "description": "The name of the program."
+        },
+        "start": {
+          "name": "Start",
+          "description": "When the first zone starts."
+        },
+        "days": {
+          "name": "Days",
+          "description": "The days of the week."
+        },
+        "zones": {
+          "name": "Zones",
+          "description": "A list of zones with entity_id, minutes and order. Zones with the same order run together."
+        }
+      }
+    },
+    "delete_program": {
+      "name": "Delete irrigation program",
+      "description": "Deletes a program, and stops it if it is running.",
+      "fields": {
+        "config_entry": {
+          "name": "System",
+          "description": "The water system."
+        },
+        "program": {
+          "name": "Program",
+          "description": "The id of the program, from the attributes of the irrigation sensor."
+        }
+      }
+    },
+    "run_program": {
+      "name": "Run irrigation program",
+      "description": "Starts a program now, whatever the weather.",
+      "fields": {
+        "config_entry": {
+          "name": "System",
+          "description": "The water system."
+        },
+        "program": {
+          "name": "Program",
+          "description": "The id of the program, from the attributes of the irrigation sensor."
+        }
+      }
+    },
+    "stop_irrigation": {
+      "name": "Stop irrigation",
+      "description": "Stops all programs that are running.",
+      "fields": {
+        "config_entry": {
+          "name": "System",
+          "description": "The water system."
+        }
+      }
+    },
+    "next_step": {
+      "name": "Next zone",
+      "description": "Ends the current zones and goes on with the next ones.",
+      "fields": {
+        "config_entry": {
+          "name": "System",
+          "description": "The water system."
+        }
+      }
+    },
+    "skip_program": {
+      "name": "Skip irrigation program",
+      "description": "Leaves out a program on one day, or takes that back.",
+      "fields": {
+        "config_entry": {
+          "name": "System",
+          "description": "The water system."
+        },
+        "program": {
+          "name": "Program",
+          "description": "The id of the program, from the attributes of the irrigation sensor."
+        },
+        "date": {
+          "name": "Date",
+          "description": "The day."
+        },
+        "skip": {
+          "name": "Skip",
+          "description": "Turn off to take it back."
+        }
+      }
+    },
+    "set_flow": {
+      "name": "Set flow of a zone",
+      "description": "Enters how much water a zone needs. Otherwise the integration learns it.",
+      "fields": {
+        "config_entry": {
+          "name": "System",
+          "description": "The water system."
+        },
+        "zone": {
+          "name": "Zone",
+          "description": "The sprinkler or valve."
+        },
+        "flow": {
+          "name": "Flow",
+          "description": "Leave it out to use the learned value."
+        }
+      }
     }
   }
 }

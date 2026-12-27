@@ -34,6 +34,12 @@
       },
       "water_today": {
         "default": "mdi:water"
+      },
+      "irrigation": {
+        "default": "mdi:sprinkler-variant"
+      },
+      "next_start": {
+        "default": "mdi:calendar-clock"
       }
     },
     "select": {
@@ -68,6 +74,15 @@
       },
       "alarm_volume": {
         "default": "mdi:water-alert"
+      },
+      "forecast_hours": {
+        "default": "mdi:clock-fast"
+      },
+      "forecast_rain": {
+        "default": "mdi:weather-pouring"
+      },
+      "capacity": {
+        "default": "mdi:speedometer"
       }
     },
     "time": {
@@ -84,6 +99,9 @@
       },
       "outlet_reset_fault": {
         "default": "mdi:restart-alert"
+      },
+      "stop": {
+        "default": "mdi:stop"
       }
     },
     "switch": {
@@ -110,6 +128,24 @@
       },
       "close_consumers": {
         "default": "mdi:valve-closed"
+      },
+      "enabled": {
+        "default": "mdi:calendar-check"
+      },
+      "check_water": {
+        "default": "mdi:water-check"
+      },
+      "skip_rain": {
+        "default": "mdi:weather-rainy"
+      },
+      "stop_rain": {
+        "default": "mdi:weather-pouring"
+      },
+      "skip_wet": {
+        "default": "mdi:water-percent"
+      },
+      "skip_forecast": {
+        "default": "mdi:weather-partly-rainy"
       }
     },
     "binary_sensor": {
@@ -119,6 +155,29 @@
           "on": "mdi:water-alert"
         }
       }
+    }
+  },
+  "services": {
+    "save_program": {
+      "service": "mdi:content-save"
+    },
+    "delete_program": {
+      "service": "mdi:delete"
+    },
+    "run_program": {
+      "service": "mdi:play"
+    },
+    "stop_irrigation": {
+      "service": "mdi:stop"
+    },
+    "next_step": {
+      "service": "mdi:skip-next"
+    },
+    "skip_program": {
+      "service": "mdi:calendar-remove"
+    },
+    "set_flow": {
+      "service": "mdi:speedometer"
     }
   }
 }

@@ -6,6 +6,7 @@ from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity import Entity
 
 from .const import DOMAIN, PART_OUTLET, PART_WELL, SystemType
+from .irrigation import Irrigation
 from .runtime import Place, Pump, System
 
 
@@ -49,6 +50,32 @@ class PumpEntity(PlaceEntity):
         super().__init__(system, pump.place, f"{prefix}{key}")
         self.pump = pump
         self.setting = key
+
+
+class IrrigationEntity(Entity):
+    """An entity of the irrigation. It has a device of its own."""
+
+    _attr_has_entity_name = True
+    _attr_should_poll = False
+
+    def __init__(self, irrigation: Irrigation, key: str) -> None:
+        """Set up the entity."""
+        self.irrigation = irrigation
+        self.key = key
+        entry = irrigation.system.entry
+        self._attr_translation_key = key
+        self._attr_unique_id = f"{entry.entry_id}_irrigation_{key}"
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, f"{entry.entry_id}_irrigation")},
+            entry_type=DeviceEntryType.SERVICE,
+            translation_key="irrigation",
+            translation_placeholders={"name": entry.title},
+        )
+
+    async def async_added_to_hass(self) -> None:
+        """Follow the system."""
+        system = self.irrigation.system
+        self.async_on_remove(system.async_add_listener(self.async_write_ha_state))
 
 
 def subentry_of(system: System, place: Place) -> str | None:
