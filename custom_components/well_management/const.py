@@ -1,4 +1,4 @@
-"""Constants of the Well Management integration."""
+"""Constants of the Zapny Well integration."""
 
 from __future__ import annotations
 
@@ -6,6 +6,8 @@ from enum import StrEnum
 from typing import NamedTuple
 
 DOMAIN = "well_management"
+MANUFACTURER = "Zapny"
+MODEL = "Well Management"
 
 SUBENTRY_WELL = "well"
 

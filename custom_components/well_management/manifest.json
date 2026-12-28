@@ -1,12 +1,12 @@
 {
   "domain": "well_management",
-  "name": "Well Management",
+  "name": "Zapny Well",
   "codeowners": ["@stanogustafik"],
   "config_flow": true,
-  "documentation": "https://github.com/stanogustafik/Well-management-HA-custom-integration",
+  "documentation": "https://github.com/zapny-ha/zapny-well",
   "integration_type": "hub",
   "iot_class": "calculated",
-  "issue_tracker": "https://github.com/stanogustafik/Well-management-HA-custom-integration/issues",
+  "issue_tracker": "https://github.com/zapny-ha/zapny-well/issues",
   "requirements": [],
   "version": "0.5.1"
 }

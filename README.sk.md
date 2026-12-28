@@ -1,12 +1,21 @@
-![Logo](https://raw.githubusercontent.com/stanogustafik/Well-management-HA-custom-integration/main/docs/logo.png)
+<p align="center">
+  <img src="docs/logo.png" width="128" alt="Zapny Well">
+</p>
 
-# Správa studne pre Home Assistant
+<h1 align="center">Zapny Well</h1>
 
-[English version](README.md)
+<p align="center">
+  <a href="README.md">English</a> · Slovensky · <a href="https://zapny.eu">zapny.eu</a>
+</p>
 
-Integrácia, ktorá rozhoduje, kedy môže bežať čerpadlo v studni, aby slabá studňa nebola preťažená ani nevyužitá. Plní nádrž, chráni čerpadlá a vždy povie, prečo je čerpadlo zapnuté alebo vypnuté.
+<p align="center">
+  <a href="https://hacs.xyz"><img src="https://img.shields.io/badge/HACS-Custom-orange.svg" alt="HACS Custom"></a>
+  <a href="https://github.com/zapny-ha/zapny-well/releases"><img src="https://img.shields.io/github/v/release/zapny-ha/zapny-well" alt="Vydanie"></a>
+</p>
 
-Patrí k nej karta na nástenku [garden-well-ha-lovelace-card](https://github.com/stanogustafik/garden-well-ha-lovelace-card).
+**Zapny Well** je integrácia pre Home Assistant, ktorá rozhoduje, kedy môže bežať čerpadlo v studni, aby slabá studňa nebola preťažená ani nevyužitá. Plní nádrž, chráni čerpadlá a vždy povie, prečo je čerpadlo zapnuté alebo vypnuté.
+
+Patrí k nej karta na nástenku [Zapny Well Card](https://github.com/zapny-ha/zapny-well-card).
 
 > [!WARNING]
 > Toto je skorá verzia. Nenahrádza hardvérovú ochranu proti chodu nasucho: ak Home Assistant zlyhá, integrácia čerpadlo nevypne.
@@ -16,8 +25,8 @@ Patrí k nej karta na nástenku [garden-well-ha-lovelace-card](https://github.co
 Potrebuje Home Assistant 2025.7 alebo novší.
 
 1. V HACS otvorte ponuku, zvoľte **Vlastné repozitáre** a pridajte tento repozitár ako **Integráciu**.
-2. Nainštalujte **Well Management** a reštartujte Home Assistant.
-3. Otvorte **Nastavenia → Zariadenia a služby → Pridať integráciu** a vyberte **Well Management**.
+2. Nainštalujte **Zapny Well** a reštartujte Home Assistant.
+3. Otvorte **Nastavenia → Zariadenia a služby → Pridať integráciu** a vyberte **Zapny Well**.
 4. Vyberte, odkiaľ beriete vodu. Dialóg sa potom opýta len na to, čo váš systém potrebuje.
 
 | Zdroj vody | Čo integrácia robí |
@@ -147,3 +156,11 @@ Pri vypnutí Home Assistanta alebo opätovnom načítaní integrácie sa ventily
 ## Zásoba vody
 
 Zásoba sa počíta z prítoku a odberu, preto treba merať oboje. Spresňujú ju plaváky. Kým sa niektorý z nich neaktivuje, alebo po dlhšom výpadku merania, je hodnota neznáma. S číselným snímačom sa litre berú z hladiny. Ak priteká aj dažďová voda, litre vie určiť len číselný snímač.
+
+## Podpora
+
+- Chyby a nápady: [Issues](https://github.com/zapny-ha/zapny-well/issues)
+- Uveďte verziu Home Assistantu aj doplnku a záznam z **Nastavenia → Systém → Záznamy**.
+
+---
+<sub>Zapny je nezávislý projekt, nie je spojený s Home Assistant ani Nabu Casa.</sub>

@@ -5,7 +5,7 @@ from __future__ import annotations
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity import Entity
 
-from .const import DOMAIN, PART_OUTLET, PART_WELL, SystemType
+from .const import DOMAIN, MANUFACTURER, MODEL, PART_OUTLET, PART_WELL, SystemType
 from .irrigation import Irrigation
 from .runtime import Place, Pump, System
 
@@ -26,6 +26,8 @@ class PlaceEntity(Entity):
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, f"{entry.entry_id}_{place.key}")},
             entry_type=DeviceEntryType.SERVICE,
+            manufacturer=MANUFACTURER,
+            model=MODEL,
         )
         if system.type is SystemType.WELL_RESERVOIR and (
             system.name(place) == entry.title
@@ -68,6 +70,8 @@ class IrrigationEntity(Entity):
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, f"{entry.entry_id}_irrigation")},
             entry_type=DeviceEntryType.SERVICE,
+            manufacturer=MANUFACTURER,
+            model=MODEL,
             translation_key="irrigation",
             translation_placeholders={"name": entry.title},
         )

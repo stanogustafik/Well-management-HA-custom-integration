@@ -1,12 +1,21 @@
-![Logo](https://raw.githubusercontent.com/stanogustafik/Well-management-HA-custom-integration/main/docs/logo.png)
+<p align="center">
+  <img src="docs/logo.png" width="128" alt="Zapny Well">
+</p>
 
-# Well Management for Home Assistant
+<h1 align="center">Zapny Well</h1>
 
-[Slovenská verzia](README.sk.md)
+<p align="center">
+  English · <a href="README.sk.md">Slovensky</a> · <a href="https://zapny.eu">zapny.eu</a>
+</p>
 
-A custom integration that decides when a well pump may run, so that a weak well is neither overused nor left idle. It fills a reservoir, protects the pumps and always says why a pump is on or off.
+<p align="center">
+  <a href="https://hacs.xyz"><img src="https://img.shields.io/badge/HACS-Custom-orange.svg" alt="HACS Custom"></a>
+  <a href="https://github.com/zapny-ha/zapny-well/releases"><img src="https://img.shields.io/github/v/release/zapny-ha/zapny-well" alt="Release"></a>
+</p>
 
-The matching dashboard card is [garden-well-ha-lovelace-card](https://github.com/stanogustafik/garden-well-ha-lovelace-card).
+**Zapny Well** is a Home Assistant integration that decides when a well pump may run, so that a weak well is neither overused nor left idle. It fills a reservoir, protects the pumps and always says why a pump is on or off.
+
+The matching dashboard card is [Zapny Well Card](https://github.com/zapny-ha/zapny-well-card).
 
 > [!WARNING]
 > This is an early version. It does not replace hardware dry-run protection: if Home Assistant fails, nothing in this integration can stop the pump.
@@ -16,8 +25,8 @@ The matching dashboard card is [garden-well-ha-lovelace-card](https://github.com
 Requires Home Assistant 2025.7 or newer.
 
 1. In HACS, open the menu, choose **Custom repositories** and add this repository as an **Integration**.
-2. Install **Well Management** and restart Home Assistant.
-3. Go to **Settings → Devices & services → Add integration** and choose **Well Management**.
+2. Install **Zapny Well** and restart Home Assistant.
+3. Go to **Settings → Devices & services → Add integration** and choose **Zapny Well**.
 4. Choose where your water comes from. The dialog then asks only for what your system needs.
 
 | Water source | What the integration does |
@@ -156,4 +165,12 @@ pytest
 ruff check .
 ```
 
-The pump rules are in `logic.py` and the sensor checks in `gauge.py`, the irrigation plan is in `schedule.py`. None depends on Home Assistant. The background is described in the [design document](https://github.com/stanogustafik/garden-well-ha-lovelace-card/blob/main/docs/DESIGN.md).
+The pump rules are in `logic.py` and the sensor checks in `gauge.py`, the irrigation plan is in `schedule.py`. None depends on Home Assistant. The background is described in the [design document](https://github.com/zapny-ha/zapny-well-card/blob/main/docs/DESIGN.md).
+
+## Support
+
+- Bugs and ideas: [Issues](https://github.com/zapny-ha/zapny-well/issues)
+- Please include the versions of Home Assistant and of this add-on, and the log from **Settings → System → Logs**.
+
+---
+<sub>Zapny is an independent project and is not affiliated with Home Assistant or Nabu Casa.</sub>

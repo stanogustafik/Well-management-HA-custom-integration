@@ -51,7 +51,7 @@ async def async_migrate_entry(
 ) -> bool:
     """Refuse entries of the first test version, which had another structure."""
     if entry.version == 1:
-        _LOGGER.error("Remove Well Management 0.1 and add your water system again")
+        _LOGGER.error("Remove Zapny Well 0.1 and add your water system again")
         return False
     return True
 
