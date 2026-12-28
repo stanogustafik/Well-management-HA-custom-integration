@@ -1,7 +1,7 @@
 {
   "domain": "well_management",
   "name": "Zapny Well",
-  "codeowners": ["@stanogustafik"],
+  "codeowners": ["@zapny-ha"],
   "config_flow": true,
   "documentation": "https://github.com/zapny-ha/zapny-well",
   "integration_type": "hub",
