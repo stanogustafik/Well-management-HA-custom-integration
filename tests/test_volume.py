@@ -4,8 +4,8 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from custom_components.well_management.logic import ReservoirState as R
-from custom_components.well_management.volume import Balance, Meter
+from custom_components.zapny_well.logic import ReservoirState as R
+from custom_components.zapny_well.volume import Balance, Meter
 
 NOW = datetime.fromisoformat("2026-07-01T12:00:00+02:00")
 

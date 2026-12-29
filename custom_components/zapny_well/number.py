@@ -12,7 +12,7 @@ from .const import ALARM_MARGIN, CONF_WEATHER, DOMAIN, IRRIGATION, LEVELS, Tunab
 from .entity import IrrigationEntity, PlaceEntity, PumpEntity, subentry_of
 from .irrigation import Irrigation
 from .logic import Strategy
-from .runtime import Place, Pump, Reservoir, System, WellManagementConfigEntry
+from .runtime import Place, Pump, Reservoir, System, ZapnyWellConfigEntry
 
 PARALLEL_UPDATES = 0
 
@@ -24,7 +24,7 @@ KEYS = {
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: WellManagementConfigEntry,
+    entry: ZapnyWellConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Create the numbers."""

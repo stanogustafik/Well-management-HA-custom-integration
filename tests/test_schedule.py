@@ -5,7 +5,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from custom_components.well_management.schedule import (
+from custom_components.zapny_well.schedule import (
     Program,
     Run,
     find_due,

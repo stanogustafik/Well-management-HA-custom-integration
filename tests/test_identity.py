@@ -19,12 +19,12 @@ def keys(data: dict, path: str = "") -> set[str]:
 
 def load(name: str) -> dict:
     """Read a file of the integration."""
-    return json.loads((ROOT / "well_management" / name).read_text("utf-8"))
+    return json.loads((ROOT / "zapny_well" / name).read_text("utf-8"))
 
 
 def test_domain_stays() -> None:
     manifest = load("manifest.json")
-    assert manifest["domain"] == "well_management"
+    assert manifest["domain"] == "zapny_well"
     assert manifest["name"] == "Zapny Well"
 
 

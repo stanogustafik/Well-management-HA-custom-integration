@@ -26,7 +26,7 @@ from . import const as c
 from .entity import IrrigationEntity, PlaceEntity, PumpEntity, subentry_of
 from .gauge import Signal
 from .logic import ReservoirState, Status, Strategy
-from .runtime import Place, Pump, Reservoir, System, Well, WellManagementConfigEntry
+from .runtime import Place, Pump, Reservoir, System, Well, ZapnyWellConfigEntry
 
 PARALLEL_UPDATES = 0
 
@@ -117,7 +117,7 @@ RESERVOIR_SENSORS: tuple[Description[Reservoir], ...] = (
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: WellManagementConfigEntry,
+    entry: ZapnyWellConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Create the sensors."""

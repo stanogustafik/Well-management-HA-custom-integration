@@ -11,14 +11,14 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .entity import PlaceEntity, PumpEntity, subentry_of
 from .logic import PROBLEM_STATUSES
-from .runtime import Reservoir, WellManagementConfigEntry
+from .runtime import Reservoir, ZapnyWellConfigEntry
 
 PARALLEL_UPDATES = 0
 
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: WellManagementConfigEntry,
+    entry: ZapnyWellConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Create the binary sensors."""

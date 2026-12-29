@@ -4,7 +4,7 @@ save_program:
       required: true
       selector:
         config_entry:
-          integration: well_management
+          integration: zapny_well
     program:
       selector:
         text:
@@ -34,7 +34,7 @@ delete_program:
       required: true
       selector:
         config_entry:
-          integration: well_management
+          integration: zapny_well
     program:
       required: true
       selector:
@@ -45,7 +45,7 @@ run_program:
       required: true
       selector:
         config_entry:
-          integration: well_management
+          integration: zapny_well
     program:
       required: true
       selector:
@@ -56,21 +56,21 @@ stop_irrigation:
       required: true
       selector:
         config_entry:
-          integration: well_management
+          integration: zapny_well
 next_step:
   fields:
     config_entry:
       required: true
       selector:
         config_entry:
-          integration: well_management
+          integration: zapny_well
 skip_program:
   fields:
     config_entry:
       required: true
       selector:
         config_entry:
-          integration: well_management
+          integration: zapny_well
     program:
       required: true
       selector:
@@ -89,7 +89,7 @@ set_flow:
       required: true
       selector:
         config_entry:
-          integration: well_management
+          integration: zapny_well
     zone:
       required: true
       selector:

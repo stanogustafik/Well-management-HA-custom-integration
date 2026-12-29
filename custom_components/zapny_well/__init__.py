@@ -9,9 +9,10 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
 
-from .const import DOMAIN
-from .runtime import System, WellManagementConfigEntry
+from .const import CONF_FORMER_ENTRY, DOMAIN
+from .runtime import System, ZapnyWellConfigEntry
 from .services import async_setup_services
+from .takeover import async_take_over
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -33,10 +34,10 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     return True
 
 
-async def async_setup_entry(
-    hass: HomeAssistant, entry: WellManagementConfigEntry
-) -> bool:
+async def async_setup_entry(hass: HomeAssistant, entry: ZapnyWellConfigEntry) -> bool:
     """Set up the system."""
+    if CONF_FORMER_ENTRY in entry.data:
+        await async_take_over(hass, entry)
     system = System(hass, entry)
     await system.async_load()
     entry.runtime_data = system
@@ -46,9 +47,7 @@ async def async_setup_entry(
     return True
 
 
-async def async_migrate_entry(
-    hass: HomeAssistant, entry: WellManagementConfigEntry
-) -> bool:
+async def async_migrate_entry(hass: HomeAssistant, entry: ZapnyWellConfigEntry) -> bool:
     """Refuse entries of the first test version, which had another structure."""
     if entry.version == 1:
         _LOGGER.error("Remove Zapny Well 0.1 and add your water system again")
@@ -56,22 +55,18 @@ async def async_migrate_entry(
     return True
 
 
-async def _async_reload(hass: HomeAssistant, entry: WellManagementConfigEntry) -> None:
+async def _async_reload(hass: HomeAssistant, entry: ZapnyWellConfigEntry) -> None:
     await hass.config_entries.async_reload(entry.entry_id)
 
 
-async def async_unload_entry(
-    hass: HomeAssistant, entry: WellManagementConfigEntry
-) -> bool:
+async def async_unload_entry(hass: HomeAssistant, entry: ZapnyWellConfigEntry) -> bool:
     """Unload the system."""
     if unloaded := await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
         await entry.runtime_data.async_shutdown()
     return unloaded
 
 
-async def async_remove_entry(
-    hass: HomeAssistant, entry: WellManagementConfigEntry
-) -> None:
+async def async_remove_entry(hass: HomeAssistant, entry: ZapnyWellConfigEntry) -> None:
     """Delete the stored data."""
     if entry.version > 1:
         await System(hass, entry).async_remove()

@@ -9,6 +9,14 @@
           "type": "Water source"
         }
       },
+      "former": {
+        "title": "Your system from Well Management",
+        "description": "Zapny Well can take over the systems you already have. Settings, irrigation plans, entities and their history stay as they are.",
+        "menu_options": {
+          "take_over": "Take over my system",
+          "new": "Add another system"
+        }
+      },
       "reconfigure": {
         "title": "What do you want to change?",
         "menu_options": {
@@ -261,7 +269,8 @@
       "consumer_is_pump": "The switch of a pump cannot be a consumer."
     },
     "abort": {
-      "reconfigure_successful": "Changes saved."
+      "reconfigure_successful": "Changes saved.",
+      "unknown": "The system is no longer there."
     }
   },
   "config_subentries": {

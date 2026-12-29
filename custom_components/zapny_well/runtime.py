@@ -69,9 +69,8 @@ CLOSE_AGAIN = timedelta(seconds=60)
 # Rare writes spare the storage; important changes are saved at once.
 SAVE_DELAY = 300
 SAVE_NOW = 1
-STORAGE_VERSION = 1
 
-type WellManagementConfigEntry = ConfigEntry[System]
+type ZapnyWellConfigEntry = ConfigEntry[System]
 
 
 def _number(state: State | None) -> float | None:
@@ -695,7 +694,7 @@ class Pump:
 class System:
     """One water system: its wells, its reservoir and their pumps."""
 
-    def __init__(self, hass: HomeAssistant, entry: WellManagementConfigEntry) -> None:
+    def __init__(self, hass: HomeAssistant, entry: ZapnyWellConfigEntry) -> None:
         """Set up the system."""
         self.hass = hass
         self.entry = entry
@@ -703,7 +702,7 @@ class System:
         self.wells: list[Well] = []
         self.reservoir: Reservoir | None = None
         self._store: Store[dict[str, Any]] = Store(
-            hass, STORAGE_VERSION, f"{c.DOMAIN}.{entry.entry_id}"
+            hass, c.STORAGE_VERSION, f"{c.DOMAIN}.{entry.entry_id}"
         )
         self._listeners: list[CALLBACK_TYPE] = []
         self._save_pending = False

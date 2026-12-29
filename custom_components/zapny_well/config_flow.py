@@ -6,6 +6,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from homeassistant.config_entries import (
+    SOURCE_IMPORT,
     ConfigEntry,
     ConfigEntryState,
     ConfigFlow,
@@ -46,6 +47,7 @@ import voluptuous as vol
 from . import const as c
 from .logic import Strategy
 from .runtime import Pump
+from .takeover import former_entries, new_entry
 from .units import find_unit, is_known
 
 
@@ -343,7 +345,7 @@ class _WellSteps:
         raise NotImplementedError
 
 
-class WellManagementConfigFlow(_WellSteps, ConfigFlow, domain=c.DOMAIN):
+class ZapnyWellConfigFlow(_WellSteps, ConfigFlow, domain=c.DOMAIN):
     """Add or change a water system."""
 
     VERSION = 2
@@ -404,6 +406,43 @@ class WellManagementConfigFlow(_WellSteps, ConfigFlow, domain=c.DOMAIN):
             if user_input[c.CONF_TYPE] == c.SystemType.RAIN:
                 return await self.async_step_reservoir()
             return await self.async_step_well()
+        if former_entries(self.hass):
+            return await self.async_step_former()
+        return await self.async_step_new()
+
+    async def async_step_former(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Offer to keep what the user already has."""
+        return self.async_show_menu(step_id="former", menu_options=["take_over", "new"])
+
+    async def async_step_take_over(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Move all systems of the former domain, each to an entry of its own."""
+        if not (entries := former_entries(self.hass)):
+            return await self.async_step_new()
+        for former in entries[1:]:
+            self.hass.async_create_task(
+                self.hass.config_entries.flow.async_init(
+                    c.DOMAIN,
+                    context={"source": SOURCE_IMPORT},
+                    data=former.entry_id,
+                )
+            )
+        return self.async_create_entry(**new_entry(entries[0]))
+
+    async def async_step_import(self, import_data: str) -> ConfigFlowResult:
+        """Move one system of the former domain."""
+        for former in former_entries(self.hass):
+            if former.entry_id == import_data:
+                return self.async_create_entry(**new_entry(former))
+        return self.async_abort(reason="unknown")
+
+    async def async_step_new(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Show the first form."""
         form = _Form({})
         schema = {
             form.required(CONF_NAME): TextSelector(),

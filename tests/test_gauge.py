@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from custom_components.well_management.gauge import Gauge, Side, Signal, judge
+from custom_components.zapny_well.gauge import Gauge, Side, Signal, judge
 
 NOW = datetime.fromisoformat("2026-07-01T12:00:00+02:00")
 LEVEL, LOW, HIGH = Signal.LEVEL, Signal.LOW, Signal.HIGH

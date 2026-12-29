@@ -1,5 +1,5 @@
 {
-  "domain": "well_management",
+  "domain": "zapny_well",
   "name": "Zapny Well",
   "codeowners": ["@zapny-ha"],
   "config_flow": true,
@@ -8,5 +8,5 @@
   "iot_class": "calculated",
   "issue_tracker": "https://github.com/zapny-ha/zapny-well/issues",
   "requirements": [],
-  "version": "0.6.0"
+  "version": "0.7.0"
 }

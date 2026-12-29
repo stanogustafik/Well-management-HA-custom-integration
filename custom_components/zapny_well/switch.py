@@ -13,14 +13,14 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from .const import CONF_RAIN, CONF_WEATHER, CONF_WET, DOMAIN
 from .entity import IrrigationEntity, PlaceEntity, subentry_of
 from .gauge import Signal
-from .runtime import Place, System, WellManagementConfigEntry
+from .runtime import Place, System, ZapnyWellConfigEntry
 
 PARALLEL_UPDATES = 0
 
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: WellManagementConfigEntry,
+    entry: ZapnyWellConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Create the switches."""

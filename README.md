@@ -37,7 +37,17 @@ Requires Home Assistant 2025.7 or newer.
 
 A well with a reservoir can have a name of its own, such as "Borehole". You can add several systems, and more wells to one reservoir. To change something later, choose **Reconfigure** in the menu of the entry.
 
-If you used version 0.1, remove the integration and add it again. Its structure has changed.
+If you used **version 0.6 or older**, follow [Updating from version 0.6](#updating-from-version-06). If you used version 0.1, remove the integration and add it again.
+
+## Updating from version 0.6
+
+The technical name changed from `well_management` to `zapny_well`. Home Assistant takes this for another integration, so your system has to be moved once. Settings, irrigation plans, entity IDs, history, names and areas stay as they are.
+
+1. Restart Home Assistant and only then update **Zapny Well** and **Zapny Well Card** in HACS. Without the restart HACS may report that it found no `manifest.json`.
+2. Restart Home Assistant again. Until the next step, your system keeps running under the old name.
+3. Go to **Settings → Devices & services → Add integration**, choose **Zapny Well** and then **Take over my system**. Do not delete the old entry yourself, that would delete your settings.
+4. In your own automations and scripts, change actions such as `well_management.run_program` to `zapny_well.run_program`.
+5. When everything works, you can delete the folder `custom_components/well_management`. HACS leaves it there.
 
 ## First steps
 

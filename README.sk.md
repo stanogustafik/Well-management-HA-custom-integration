@@ -37,7 +37,17 @@ Potrebuje Home Assistant 2025.7 alebo novší.
 
 Studňa s nádržou môže mať vlastný názov, napríklad „Vrt“. Môžete pridať viac systémov a k jednej nádrži viac studní. Neskoršie zmeny urobíte v ponuke záznamu (tri bodky), v položke na zmenu konfigurácie.
 
-Ak ste používali verziu 0.1, integráciu odstráňte a pridajte znova. Jej štruktúra sa zmenila.
+Ak ste používali **verziu 0.6 alebo staršiu**, postupujte podľa časti [Prechod z verzie 0.6](#prechod-z-verzie-06). Ak ste používali verziu 0.1, integráciu odstráňte a pridajte znova.
+
+## Prechod z verzie 0.6
+
+Technický názov sa zmenil z `well_management` na `zapny_well`. Home Assistant to považuje za inú integráciu, preto treba váš systém raz preniesť. Nastavenia, rozvrh závlahy, ID entít, história, názvy aj oblasti zostanú.
+
+1. Reštartujte Home Assistant a až potom v HACS aktualizujte **Zapny Well** aj **Zapny Well Card**. Bez reštartu môže HACS hlásiť, že nenašiel `manifest.json`.
+2. Znova reštartujte Home Assistant. Do ďalšieho kroku beží váš systém pod starým názvom.
+3. Otvorte **Nastavenia → Zariadenia a služby → Pridať integráciu**, vyberte **Zapny Well** a potom **Prevziať môj systém**. Starý záznam sami nemažte, prišli by ste o nastavenia.
+4. Vo vlastných automatizáciách a skriptoch zmeňte akcie, napríklad `well_management.run_program` na `zapny_well.run_program`.
+5. Keď všetko funguje, môžete zmazať priečinok `custom_components/well_management`. HACS ho tam nechá.
 
 ## Prvé kroky
 

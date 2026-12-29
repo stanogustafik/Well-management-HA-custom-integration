@@ -9,6 +9,14 @@
           "type": "Zdroj vody"
         }
       },
+      "former": {
+        "title": "Váš systém z Well Management",
+        "description": "Zapny Well vie prevziať systémy, ktoré už máte. Nastavenia, rozvrh závlahy, entity aj ich história zostanú.",
+        "menu_options": {
+          "take_over": "Prevziať môj systém",
+          "new": "Pridať ďalší systém"
+        }
+      },
       "reconfigure": {
         "title": "Čo chcete zmeniť?",
         "menu_options": {
@@ -261,7 +269,8 @@
       "consumer_is_pump": "Spínač čerpadla nemôže byť spotrebič."
     },
     "abort": {
-      "reconfigure_successful": "Zmeny sú uložené."
+      "reconfigure_successful": "Zmeny sú uložené.",
+      "unknown": "Systém už neexistuje."
     }
   },
   "config_subentries": {

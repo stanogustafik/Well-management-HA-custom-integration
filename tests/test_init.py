@@ -18,7 +18,7 @@ from pytest_homeassistant_custom_component.common import (
     async_mock_service,
 )
 
-from custom_components.well_management.const import (
+from custom_components.zapny_well.const import (
     DOMAIN,
     GUARD_PROTECTION,
     PROTECTION,

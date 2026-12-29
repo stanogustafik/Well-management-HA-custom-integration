@@ -8,7 +8,7 @@ from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import device_registry as dr
 import pytest
 
-from custom_components.well_management.const import DOMAIN
+from custom_components.zapny_well.const import DOMAIN
 
 from .test_init import (
     GUARDED_WELL,
@@ -20,7 +20,7 @@ from .test_init import (
 )
 from .test_init import entry as entry  # noqa: PLC0414  (fixture)
 
-FOLDER = Path("custom_components/well_management")
+FOLDER = Path("custom_components/zapny_well")
 
 
 @pytest.fixture(autouse=True)

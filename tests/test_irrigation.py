@@ -9,7 +9,7 @@ from homeassistant.util import dt as dt_util
 import pytest
 import voluptuous as vol
 
-from custom_components.well_management.const import DOMAIN
+from custom_components.zapny_well.const import DOMAIN
 
 from .test_init import BOTH, advance, call, entity, issue, put, setup_system, value
 

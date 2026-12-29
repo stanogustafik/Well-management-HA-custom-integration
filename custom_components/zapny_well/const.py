@@ -5,9 +5,13 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import NamedTuple
 
-DOMAIN = "well_management"
+DOMAIN = "zapny_well"
+# Used until version 0.6
+FORMER_DOMAIN = "well_management"
+CONF_FORMER_ENTRY = "former_entry"
+STORAGE_VERSION = 1
 MANUFACTURER = "Zapny"
-MODEL = "Well Management"
+MODEL = "Zapny Well"
 
 SUBENTRY_WELL = "well"
 

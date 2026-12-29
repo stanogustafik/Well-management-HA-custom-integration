@@ -6,7 +6,7 @@ import json
 
 import pytest
 
-from custom_components.well_management.logic import (
+from custom_components.zapny_well.logic import (
     Basis,
     Control,
     Fault,
@@ -20,7 +20,7 @@ from custom_components.well_management.logic import (
     Strategy,
     in_window,
 )
-from custom_components.well_management.logic import ReservoirState as R
+from custom_components.zapny_well.logic import ReservoirState as R
 
 NOON = datetime.fromisoformat("2026-07-01T12:00:00+02:00")
 
