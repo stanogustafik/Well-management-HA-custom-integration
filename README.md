@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://hacs.xyz"><img src="https://img.shields.io/badge/HACS-Custom-orange.svg" alt="HACS Custom"></a>
+  <a href="https://www.home-assistant.io/integrations/marketplace/"><img src="https://img.shields.io/badge/Marketplace-Custom-orange.svg" alt="Marketplace: custom repository"></a>
   <a href="https://github.com/zapny-ha/zapny-well/releases"><img src="https://img.shields.io/github/v/release/zapny-ha/zapny-well" alt="Release"></a>
 </p>
 
@@ -24,7 +24,7 @@ The matching dashboard card is [Zapny Well Card](https://github.com/zapny-ha/zap
 
 Requires Home Assistant 2025.7 or newer.
 
-1. In HACS, open the menu, choose **Custom repositories** and add this repository as an **Integration**.
+1. Go to **Settings → Marketplace**, select **Add from link** and enter `https://github.com/zapny-ha/zapny-well`.
 2. Install **Zapny Well** and restart Home Assistant.
 3. Go to **Settings → Devices & services → Add integration** and choose **Zapny Well**.
 4. Choose where your water comes from. The dialog then asks only for what your system needs.
@@ -37,17 +37,19 @@ Requires Home Assistant 2025.7 or newer.
 
 A well with a reservoir can have a name of its own, such as "Borehole". You can add several systems, and more wells to one reservoir. To change something later, choose **Reconfigure** in the menu of the entry.
 
+On Home Assistant 2026.10 or older, add the same link in HACS under **Custom repositories**, type **Integration**.
+
 If you used **version 0.6 or older**, follow [Updating from version 0.6](#updating-from-version-06). If you used version 0.1, remove the integration and add it again.
 
 ## Updating from version 0.6
 
 The technical name changed from `well_management` to `zapny_well`. Home Assistant takes this for another integration, so your system has to be moved once. Settings, irrigation plans, entity IDs, history, names and areas stay as they are.
 
-1. Restart Home Assistant and only then update **Zapny Well** and **Zapny Well Card** in HACS. Without the restart HACS may report that it found no `manifest.json`.
+1. Restart Home Assistant and only then update **Zapny Well** and **Zapny Well Card** in the Marketplace. Without the restart it may report that it found no `manifest.json`.
 2. Restart Home Assistant again. Until the next step, your system keeps running under the old name.
 3. Go to **Settings → Devices & services → Add integration**, choose **Zapny Well** and then **Take over my system**. Do not delete the old entry yourself, that would delete your settings.
 4. In your own automations and scripts, change actions such as `well_management.run_program` to `zapny_well.run_program`.
-5. When everything works, you can delete the folder `custom_components/well_management`. HACS leaves it there.
+5. When everything works, you can delete the folder `custom_components/well_management`. The Marketplace leaves it there.
 
 ## First steps
 
