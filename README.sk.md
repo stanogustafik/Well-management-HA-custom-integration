@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://hacs.xyz"><img src="https://img.shields.io/badge/HACS-Custom-orange.svg" alt="HACS Custom"></a>
+  <a href="https://www.home-assistant.io/integrations/marketplace/"><img src="https://img.shields.io/badge/Marketplace-Custom-orange.svg" alt="Marketplace: custom repository"></a>
   <a href="https://github.com/zapny-ha/zapny-well/releases"><img src="https://img.shields.io/github/v/release/zapny-ha/zapny-well" alt="Vydanie"></a>
 </p>
 
@@ -24,7 +24,7 @@ Patrí k nej karta na nástenku [Zapny Well Card](https://github.com/zapny-ha/za
 
 Potrebuje Home Assistant 2025.7 alebo novší.
 
-1. V HACS otvorte ponuku, zvoľte **Vlastné repozitáre** a pridajte tento repozitár ako **Integráciu**.
+1. Otvorte **Nastavenia → Marketplace**, zvoľte **Pridať z odkazu** a vložte `https://github.com/zapny-ha/zapny-well`.
 2. Nainštalujte **Zapny Well** a reštartujte Home Assistant.
 3. Otvorte **Nastavenia → Zariadenia a služby → Pridať integráciu** a vyberte **Zapny Well**.
 4. Vyberte, odkiaľ beriete vodu. Dialóg sa potom opýta len na to, čo váš systém potrebuje.
@@ -37,17 +37,19 @@ Potrebuje Home Assistant 2025.7 alebo novší.
 
 Studňa s nádržou môže mať vlastný názov, napríklad „Vrt“. Môžete pridať viac systémov a k jednej nádrži viac studní. Neskoršie zmeny urobíte v ponuke záznamu (tri bodky), v položke na zmenu konfigurácie.
 
+V Home Assistante 2026.10 a staršom pridajte ten istý odkaz v HACS cez **Vlastné repozitáre**, typ **Integration**.
+
 Ak ste používali **verziu 0.6 alebo staršiu**, postupujte podľa časti [Prechod z verzie 0.6](#prechod-z-verzie-06). Ak ste používali verziu 0.1, integráciu odstráňte a pridajte znova.
 
 ## Prechod z verzie 0.6
 
 Technický názov sa zmenil z `well_management` na `zapny_well`. Home Assistant to považuje za inú integráciu, preto treba váš systém raz preniesť. Nastavenia, rozvrh závlahy, ID entít, história, názvy aj oblasti zostanú.
 
-1. Reštartujte Home Assistant a až potom v HACS aktualizujte **Zapny Well** aj **Zapny Well Card**. Bez reštartu môže HACS hlásiť, že nenašiel `manifest.json`.
+1. Reštartujte Home Assistant a až potom v Marketplace aktualizujte **Zapny Well** aj **Zapny Well Card**. Bez reštartu môže Marketplace hlásiť, že nenašiel `manifest.json`.
 2. Znova reštartujte Home Assistant. Do ďalšieho kroku beží váš systém pod starým názvom.
 3. Otvorte **Nastavenia → Zariadenia a služby → Pridať integráciu**, vyberte **Zapny Well** a potom **Prevziať môj systém**. Starý záznam sami nemažte, prišli by ste o nastavenia.
 4. Vo vlastných automatizáciách a skriptoch zmeňte akcie, napríklad `well_management.run_program` na `zapny_well.run_program`.
-5. Keď všetko funguje, môžete zmazať priečinok `custom_components/well_management`. HACS ho tam nechá.
+5. Keď všetko funguje, môžete zmazať priečinok `custom_components/well_management`. Marketplace ho tam nechá.
 
 ## Prvé kroky
 
